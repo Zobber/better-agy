@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>better-agy — Plugins &amp; Terminal Meters for Antigravity</title>
+  <meta name="description" content="Open-source plugins, lifecycle hooks, and composable terminal meters for Google Antigravity (agy-cli).">
+  <link rel="canonical" href="https://zobber.github.io/better-agy/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="better-agy">
+  <meta property="og:url" content="https://zobber.github.io/better-agy/">
+  <meta property="og:title" content="better-agy — Plugins &amp; Terminal Meters for Antigravity">
+  <meta property="og:description" content="Open-source plugins, lifecycle hooks, and composable terminal meters for Google Antigravity (agy-cli).">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07090d">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-source" viewBox="0 0 8 7"><path d="M2 1h1v1h-1zM5 1h1v1h-1zM1 2h1v1h-1zM6 2h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1z"/></symbol>
+    <symbol id="i-docs" viewBox="0 0 8 7"><path d="M0 1h8v1h-8zM0 3h8v1h-8zM0 5h5v1h-5z"/></symbol>
+    <symbol id="i-install" viewBox="0 0 8 7"><path d="M3 0h2v3h-2zM1 3h6v1h-6zM2 4h4v1h-4zM0 6h8v1h-8z"/></symbol>
+  </svg>
+
+  <nav class="topbar" aria-label="Primary">
+    <div class="topbar-inner">
+      <a class="brand-mark" href="./">
+        <img src="./favicon.svg" alt="" width="20" height="20">
+        <span>better-agy</span>
+      </a>
+      <div class="topbar-links">
+        <a href="#plugins-section">Plugins</a>
+        <a id="nav-repo" href="#">GitHub ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="hero-copy">
+        <div class="title-stage" id="title-stage">
+          <button type="button" class="mascot" id="mascot" aria-label="Interact with Agy"></button>
+          <h1>better<span class="brand-accent">-agy</span></h1>
+        </div>
+
+        <p class="lede">
+          Native plugins, lifecycle hooks, and composable terminal meters for
+          <strong>Google Antigravity</strong>. Open source, zero dependencies.
+        </p>
+
+        <div class="specs-row" aria-label="Project details">
+          <span>11 plugins</span>
+          <span>Node 22+</span>
+          <span>MIT License</span>
+          <a id="author-link" href="#">@Zobber</a>
+        </div>
+
+        <div class="statusline-shell" aria-label="StatusLine preview">
+          <div class="shell-bar">
+            <span class="shell-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="shell-title">agy · statusLine</span>
+          </div>
+          <div class="sl-line" id="live-statusline"></div>
+        </div>
+      </div>
+
+      <section class="install-card" aria-label="Install better-agy">
+        <div class="picks-head">
+          <strong id="picks-label">Select plugins</strong>
+          <span class="count" id="picks-count"></span>
+          <button type="button" class="link-btn" id="picks-all"></button>
+        </div>
+
+        <ul class="picks" id="picks-list" role="group" aria-labelledby="picks-label"></ul>
+
+        <div class="extras-row">
+          <div class="extras-toggles">
+            <button type="button" class="toggle-chip" id="opt-statusline" aria-pressed="true">+ statusLine</button>
+            <button type="button" class="toggle-chip" id="opt-title" aria-pressed="false">+ window title</button>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="Install method">
+            <button type="button" class="mode-tab" role="tab" data-mode="prompt" aria-selected="true">Prompt</button>
+            <button type="button" class="mode-tab" role="tab" data-mode="terminal" aria-selected="false">Terminal</button>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="primary-btn" id="copy-cta">Copy install prompt</button>
+          <span class="cta-note" id="cta-note">Paste in <code>agy</code> to install.</span>
+        </div>
+
+        <details class="what-copies">
+          <summary>Preview command</summary>
+          <pre class="preview-box" id="copy-preview"></pre>
+        </details>
+      </section>
+    </header>
+
+    <section id="plugins-section" aria-labelledby="plugins-heading">
+      <div class="section-head">
+        <h2 id="plugins-heading">Plugins</h2>
+        <p>Click any demo to try it, or open Docs and Source inline.</p>
+      </div>
+      <ol class="plugins" id="plugins-list"></ol>
+    </section>
+
+    <footer>
+      <span>MIT · <a id="footer-repo" href="#">Zobber/better-agy</a></span>
+      <span>Inspired by <a href="https://betterclaude.dev/" rel="noopener noreferrer" target="_blank">better-claude</a></span>
+    </footer>
+  </main>
+
+  <dialog id="reader" class="reader" closedby="any" aria-labelledby="reader-title">
+    <div class="reader-head">
+      <h1 id="reader-title">Plugin</h1>
+      <span class="reader-path" id="reader-path"></span>
+      <button type="button" class="reader-close" id="reader-close" autofocus>Esc · Close</button>
+    </div>
+    <div class="reader-bar">
+      <div class="reader-tabs" role="tablist" aria-label="Plugin viewer tabs">
+        <button type="button" class="reader-tab" role="tab" data-tab="docs" aria-selected="true">Docs</button>
+        <button type="button" class="reader-tab" role="tab" data-tab="source" aria-selected="false">Source</button>
+      </div>
+      <button type="button" class="mini-btn" id="reader-copy">Copy file</button>
+      <a class="link-btn" id="reader-external" href="#" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+    </div>
+    <ul class="reader-files" id="reader-files" hidden></ul>
+    <div class="reader-body" id="reader-body" tabindex="0"></div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
