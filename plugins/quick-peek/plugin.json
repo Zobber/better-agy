@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "quick-peek",
+  "displayName": "Quick Peek",
+  "version": "0.1.0",
+  "description": "Extracts referenced workspace files after each turn into a zero-context clickable card plus /peek snippet inspection.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/peek README.md 1-40",
+    "/peek package.json --open"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["files", "links", "preview", "finder", "quick-peek"]
+}

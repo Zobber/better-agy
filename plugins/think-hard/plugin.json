@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "think-hard",
+  "displayName": "Think Hard",
+  "version": "0.1.0",
+  "description": "Start a prompt with + (or run /think-hard) to enforce deep structured reasoning and pro-tier analysis for complex tasks.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "+audit the concurrency and failure modes in this module",
+    "/think-hard design the migration plan before writing any code"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["reasoning", "deep-thinking", "prefix", "architecture", "pro"]
+}

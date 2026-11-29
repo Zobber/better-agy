@@ -1,0 +1,89 @@
+{
+  "name": "better-agy",
+  "owner": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "metadata": {
+    "description": "Native plugins, lifecycle hooks, and composable terminal meters for Google Antigravity (agy-cli): Commit, Time Machine, Narrator, After, Token Meter, Context Meter, Sub Meter, Use Flash, Think Hard, Quick Peek, and Image Preview."
+  },
+  "plugins": [
+    {
+      "name": "commit",
+      "source": "./plugins/commit",
+      "description": "Interactive /commit workflow that groups changes into clean Conventional Commits without AI attribution trailers.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "time-machine",
+      "source": "./plugins/time-machine",
+      "description": "Automatic git working-tree snapshots per turn with undoable /timeline restore, never touching HEAD or staged files.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "narrator",
+      "source": "./plugins/narrator",
+      "description": "Speaks a concise summary of what agy did after each turn using free native OS voices, toggled via /narrator.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "after",
+      "source": "./plugins/after",
+      "description": "Non-steering prompt queue (/after and /before) that runs queued tasks cleanly in order after the current turn finishes.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "token-meter",
+      "source": "./plugins/token-meter",
+      "description": "Displays per-turn and session token usage (input, output, cache) in the agy-cli statusLine or inline via /tokens.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "context-meter",
+      "source": "./plugins/context-meter",
+      "description": "Color-coded context window usage bar in the agy-cli statusLine: gray, yellow for /compact, and red for /new.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "sub-meter",
+      "source": "./plugins/sub-meter",
+      "description": "Displays remaining Antigravity subscription quota and reset countdown in the agy-cli statusLine.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "use-flash",
+      "source": "./plugins/use-flash",
+      "description": "Start a prompt with _ (or run /flash) to delegate that turn to a fast flash_lite subagent without switching your session model.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "think-hard",
+      "source": "./plugins/think-hard",
+      "description": "Start a prompt with + (or run /think-hard) to enforce deep structured reasoning and pro-tier analysis for complex tasks.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "quick-peek",
+      "source": "./plugins/quick-peek",
+      "description": "Extracts referenced workspace files after each turn into a zero-context clickable card plus /peek snippet inspection.",
+      "version": "0.1.0",
+      "category": "productivity"
+    },
+    {
+      "name": "image-preview",
+      "source": "./plugins/image-preview",
+      "description": "Zero-dependency image inspector for /preview (PNG/JPEG/GIF/WebP/SVG metadata + QuickLook) and Kitty/iTerm2 TTY rendering.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "token-meter",
+  "displayName": "Token Meter",
+  "version": "0.1.0",
+  "description": "Displays per-turn and session token usage (input, output, cache) in the agy-cli statusLine or inline via /tokens.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/tokens status",
+    "/tokens inline on"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["tokens", "metrics", "statusline", "cost", "usage"]
+}

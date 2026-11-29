@@ -1,0 +1,42 @@
+{
+  "name": "better-agy",
+  "version": "0.1.0",
+  "description": "Plugins, lifecycle hooks, skills, and composable terminal meters for Google Antigravity (agy-cli), inspired by midudev/better-claude.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Erick Naranjo (Zobber)",
+  "homepage": "https://zobber.github.io/better-agy/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Zobber/better-agy.git"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "agy-cli",
+    "antigravity-plugin",
+    "statusline",
+    "hooks",
+    "productivity"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "plugins/",
+    "install.sh",
+    "marketplace.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "better-agy": "./bin/better-agy.mjs"
+  },
+  "scripts": {
+    "validate": "node ./bin/better-agy.mjs validate",
+    "statusline:preview": "node ./bin/better-agy.mjs statusline preview",
+    "title:preview": "node ./bin/better-agy.mjs title preview"
+  }
+}

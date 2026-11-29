@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "after",
+  "displayName": "After",
+  "version": "0.1.0",
+  "description": "Non-steering prompt queue (/after and /before) that runs queued tasks cleanly in order after the current turn finishes.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/after update the README with the new CLI flags",
+    "/before fix the failing lint errors first",
+    "/after list"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["queue", "tasks", "workflow", "after", "productivity"]
+}

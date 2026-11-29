@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "use-flash",
+  "displayName": "Use Flash",
+  "version": "0.1.0",
+  "description": "Start a prompt with _ (or run /flash) to delegate that turn to a fast flash_lite subagent without switching your session model.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "_summarize the git status and last 5 commits",
+    "/flash explain what package.json scripts exist in this repo"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["flash", "fast", "prefix", "subagent", "productivity"]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "context-meter",
+  "displayName": "Context Meter",
+  "version": "0.1.0",
+  "description": "Color-coded context window usage bar in the agy-cli statusLine: gray, yellow for /compact, and red for /new.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/context-bar status",
+    "/context-bar set --warn 50 --danger 75"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["context", "compact", "meter", "statusline", "tokens"]
+}

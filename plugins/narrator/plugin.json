@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "narrator",
+  "displayName": "Narrator",
+  "version": "0.1.0",
+  "description": "Speaks a concise summary of what agy did after each turn using free native OS voices, toggled via /narrator.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/narrator on",
+    "/narrator status",
+    "/narrator test"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["voice", "tts", "narrator", "audio", "accessibility"]
+}

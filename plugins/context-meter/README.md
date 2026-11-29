@@ -1,0 +1,15 @@
+# Context Meter
+
+Displays the active session's context window fill as a color-coded bar in `agy-cli`'s statusLine:
+- Gray below `warnAt` (default `50%`)
+- Yellow (`· /compact`) between `warnAt` and `dangerAt` (default `75%`)
+- Red (`· /new`) at or above `dangerAt`
+
+## Install
+```bash
+agy plugin install ./plugins/context-meter
+better-agy statusline install
+```
+
+## Configuration
+Run `/context-bar set --warn 50 --danger 75 --alerts on|off [--window 200000]`.

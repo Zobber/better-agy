@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+/**
+ * Lifecycle hook handler for time-machine (PreInvocation, PostToolUse, Stop).
+ * Contract: camelCase stdin JSON -> always exits 0 with `{}` on stdout.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { captureTree, diffStat, locate, snapshot } from '../src/git.mjs'
+import { nextId } from '../src/states.mjs'
+import { defaultDataDir, loadSession, recordCwdLink, saveSession } from '../src/store.mjs'
+
+function summarizeLabel (text, fallback) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim()
+  if (!clean) return fallback
+  return clean.length > 64 ? `${clean.slice(0, 61)}...` : clean
+}
+
+/**
+ * Process a PreInvocation, PostToolUse, or Stop hook payload.
+ * @param {object} payload
+ * @param {{ dataDir?: string }} [options]
+ */
+export function handleHook (payload, options = {}) {
+  const event = payload?.hookEventName
+  const sessionId = payload?.conversationId
+  const cwd = payload?.cwd || payload?.workspacePaths?.[0]
+  if (!event || !sessionId || !cwd) return {}
+
+  const dataDir = options.dataDir || defaultDataDir()
+  const repo = locate(cwd, sessionId)
+  if (!repo) return {}
+
+  const session = loadSession(dataDir, sessionId)
+  session.repoRoot = repo.top
+  recordCwdLink(dataDir, cwd, sessionId)
+
+  if (event === 'PreInvocation') {
+    // Take baseline snapshot before the first turn, or if the user edited files outside agy.
+    const currentState = session.states.find(s => s.id === session.cursor)
+    const tree = captureTree(repo)
+    if (session.states.length === 0) {
+      const id = nextId(session.states)
+      const snap = snapshot(repo, id, 'initial baseline', tree)
+      session.states.push({ id, parent: null, commit: snap.commit, tree: snap.tree, at: Date.now(), label: 'baseline', filesChanged: 0 })
+      session.cursor = id
+    } else if (currentState && currentState.tree !== tree) {
+      const id = nextId(session.states)
+      const snap = snapshot(repo, id, 'manual edits before turn', tree)
+      const stats = diffStat(repo, currentState.commit, snap.commit)
+      session.states.push({
+        id,
+        parent: session.cursor,
+        commit: snap.commit,
+        tree: snap.tree,
+        at: Date.now(),
+        label: 'manual edits',
+        filesChanged: stats.filesChanged
+      })
+      session.prevCursor = session.cursor
+      session.cursor = id
+    }
+    session.turnDirty = false
+    saveSession(dataDir, session)
+    return {}
+  }
+
+  if (event === 'PostToolUse') {
+    session.turnDirty = true
+    saveSession(dataDir, session)
+    return {}
+  }
+
+  if (event === 'Stop') {
+    if (!session.turnDirty) return {}
+    const currentState = session.states.find(s => s.id === session.cursor)
+    const tree = captureTree(repo)
+
+    // Skip duplicate snapshot (and avoid writing an orphan git ref) if working tree is unchanged.
+    if (currentState && currentState.tree === tree) {
+      session.turnDirty = false
+      saveSession(dataDir, session)
+      return {}
+    }
+
+    const id = nextId(session.states)
+    const label = summarizeLabel(payload.lastUserInput, `turn #${id}`)
+    const snap = snapshot(repo, id, label, tree)
+
+    const stats = currentState ? diffStat(repo, currentState.commit, snap.commit) : { filesChanged: 0 }
+    session.states.push({
+      id,
+      parent: session.cursor,
+      commit: snap.commit,
+      tree: snap.tree,
+      at: Date.now(),
+      label,
+      filesChanged: stats.filesChanged
+    })
+    session.prevCursor = session.cursor
+    session.cursor = id
+    session.turnDirty = false
+    saveSession(dataDir, session)
+    return {}
+  }
+
+  return {}
+}
+
+function isDirectRun () {
+  try {
+    return fs.realpathSync(process.argv[1] || '') === fs.realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isDirectRun()) {
+  try {
+    const raw = fs.readFileSync(0, 'utf8').trim()
+    if (raw) handleHook(JSON.parse(raw))
+  } catch {
+    // Never block or fail an agy turn on snapshot errors.
+  }
+  process.stdout.write('{}\n')
+  process.exit(0)
+}

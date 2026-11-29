@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "commit",
+  "displayName": "Commit",
+  "version": "0.1.0",
+  "description": "Interactive /commit workflow that groups changes into clean Conventional Commits without AI attribution trailers.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/commit",
+    "Review my staged and unstaged git changes and split them into Conventional Commits"
+  ],
+  "author": {
+    "name": "Erick Naranjo (Zobber)",
+    "url": "https://github.com/Zobber/better-agy"
+  },
+  "repository": "https://github.com/Zobber/better-agy",
+  "license": "MIT",
+  "keywords": ["git", "commit", "conventional-commits", "workflow"]
+}

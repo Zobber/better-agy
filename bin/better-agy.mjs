@@ -1,0 +1,403 @@
+#!/usr/bin/env node
+/**
+ * better-agy CLI manager: installs plugins via `agy plugin`, wires the composable
+ * statusLine and window title safely into ~/.gemini/antigravity-cli/settings.json,
+ * validates manifests, and runs environment diagnostics.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+import { resolvePaths } from '../lib/paths.mjs'
+import { listInstalledPlugins } from '../lib/plugins.mjs'
+import { renderStatusLine } from '../lib/statusline.mjs'
+import { renderTitle } from '../lib/title.mjs'
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const LIB_SRC = path.join(REPO_ROOT, 'lib')
+const MARKETPLACE_PATH = path.join(REPO_ROOT, 'marketplace.json')
+
+function readJsonSafe (filePath, fallback = {}) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  } catch {
+    return fallback
+  }
+}
+
+/** Atomic write preserving agy's 0600 settings.json permissions. */
+function writeSettingsAtomic (settingsPath, data) {
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
+  const tmp = `${settingsPath}.tmp.${process.pid}`
+  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 })
+  fs.renameSync(tmp, settingsPath)
+  fs.chmodSync(settingsPath, 0o600)
+}
+
+/**
+ * Shallow-merge top-level keys into existing agy settings without losing unrelated keys.
+ * @param {Record<string, unknown>} existing
+ * @param {Record<string, unknown>} patch
+ */
+export function mergeSettings (existing, patch) {
+  return { ...(existing || {}), ...(patch || {}) }
+}
+
+function copyDirRecursive (src, dest) {
+  fs.mkdirSync(dest, { recursive: true })
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name)
+    const d = path.join(dest, entry.name)
+    if (entry.isDirectory()) copyDirRecursive(s, d)
+    else fs.copyFileSync(s, d)
+  }
+}
+
+function syncRuntimeLib (paths) {
+  copyDirRecursive(LIB_SRC, paths.betterAgyDir)
+  fs.chmodSync(path.join(paths.betterAgyDir, 'statusline.mjs'), 0o755)
+  fs.chmodSync(path.join(paths.betterAgyDir, 'title.mjs'), 0o755)
+}
+
+/** Build a cross-platform `node <script>` command using an absolute path (avoids POSIX-only `~`). */
+function formatNodeCommand (scriptPath) {
+  const abs = path.resolve(scriptPath)
+  return /[\s"'&|;<>()]/.test(abs) ? `node "${abs.replace(/"/g, '\\"')}"` : `node ${abs}`
+}
+
+/**
+ * Install the composable better-agy statusLine into ~/.gemini/antigravity-cli/settings.json.
+ * Backs up any prior non-better-agy statusLine configuration before updating.
+ * @param {{ env?: NodeJS.ProcessEnv, replace?: boolean }} [options]
+ */
+export function installStatusLine (options = {}) {
+  const paths = resolvePaths(options.env)
+  syncRuntimeLib(paths)
+
+  const settings = readJsonSafe(paths.settingsJson, {})
+  const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
+  const backup = readJsonSafe(backupPath, {})
+  let backedUp = false
+
+  if (settings.statusLine && !String(settings.statusLine.command || '').includes('better-agy/statusline.mjs')) {
+    backup.statusLine = settings.statusLine
+    writeSettingsAtomic(backupPath, backup)
+    backedUp = true
+  }
+
+  const next = mergeSettings(settings, {
+    statusLine: {
+      type: 'command',
+      command: formatNodeCommand(path.join(paths.betterAgyDir, 'statusline.mjs')),
+      enabled: true,
+      stack_with_default: options.replace ? false : true
+    }
+  })
+  writeSettingsAtomic(paths.settingsJson, next)
+  return { settingsPath: paths.settingsJson, installedDir: paths.betterAgyDir, backedUp }
+}
+
+/**
+ * Remove better-agy's statusLine from settings.json and restore any backed-up command.
+ * @param {{ env?: NodeJS.ProcessEnv }} [options]
+ */
+export function uninstallStatusLine (options = {}) {
+  const paths = resolvePaths(options.env)
+  const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
+  const backup = readJsonSafe(backupPath, {})
+  if (!fs.existsSync(paths.settingsJson) && !backup.statusLine) {
+    return { settingsPath: paths.settingsJson, restored: false }
+  }
+  const settings = readJsonSafe(paths.settingsJson, {})
+  let restored = false
+
+  if (backup.statusLine) {
+    settings.statusLine = backup.statusLine
+    delete backup.statusLine
+    writeSettingsAtomic(backupPath, backup)
+    restored = true
+  } else {
+    delete settings.statusLine
+  }
+  writeSettingsAtomic(paths.settingsJson, settings)
+  return { settingsPath: paths.settingsJson, restored }
+}
+
+/** Install better-agy's dynamic terminal window title script into settings.json. */
+export function installTitle (options = {}) {
+  const paths = resolvePaths(options.env)
+  syncRuntimeLib(paths)
+
+  const settings = readJsonSafe(paths.settingsJson, {})
+  const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
+  const backup = readJsonSafe(backupPath, {})
+  if (settings.title && !String(settings.title.command || '').includes('better-agy/title.mjs')) {
+    backup.title = settings.title
+    writeSettingsAtomic(backupPath, backup)
+  }
+
+  const next = mergeSettings(settings, {
+    title: {
+      type: 'command',
+      command: formatNodeCommand(path.join(paths.betterAgyDir, 'title.mjs')),
+      enabled: true
+    }
+  })
+  writeSettingsAtomic(paths.settingsJson, next)
+  return { settingsPath: paths.settingsJson, installedDir: paths.betterAgyDir }
+}
+
+/** Remove better-agy's title config from settings.json and restore any prior backup. */
+export function uninstallTitle (options = {}) {
+  const paths = resolvePaths(options.env)
+  const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
+  const backup = readJsonSafe(backupPath, {})
+  if (!fs.existsSync(paths.settingsJson) && !backup.title) {
+    return { settingsPath: paths.settingsJson }
+  }
+  const settings = readJsonSafe(paths.settingsJson, {})
+
+  if (backup.title) {
+    settings.title = backup.title
+    delete backup.title
+    writeSettingsAtomic(backupPath, backup)
+  } else {
+    delete settings.title
+  }
+  writeSettingsAtomic(paths.settingsJson, settings)
+  return { settingsPath: paths.settingsJson }
+}
+
+function loadCatalog () {
+  return readJsonSafe(MARKETPLACE_PATH, { plugins: [] }).plugins || []
+}
+
+function samplePayload () {
+  return {
+    cwd: process.cwd(),
+    workspace: { project_dir: process.cwd(), current_dir: process.cwd() },
+    agent_state: 'working',
+    model: { id: 'gemini-pro', display_name: 'Gemini Pro', effort: 'high' },
+    context_window: {
+      used_percentage: 62,
+      total_input_tokens: 18400,
+      total_output_tokens: 4200,
+      current_usage: { input_tokens: 1400, output_tokens: 380, cache_read_input_tokens: 6200 }
+    },
+    quota: {
+      'gemini-pro': { remaining_fraction: 0.78, reset_in_seconds: 9420 }
+    }
+  }
+}
+
+function runAgy (args) {
+  const res = spawnSync('agy', args, { stdio: 'inherit' })
+  return res.status ?? 1
+}
+
+function printHelp (out) {
+  out.write(`better-agy — plugins & composable terminal meters for Antigravity (agy-cli)
+
+Usage:
+  better-agy list                                            Show catalog vs installed plugins
+  better-agy install [plugin...|all] [--statusline] [--title]  Install plugin(s) via agy plugin install
+  better-agy uninstall [plugin...|all]                       Uninstall plugin(s) via agy plugin uninstall
+  better-agy statusline install [--replace]                  Wire composable statusLine into settings.json
+  better-agy statusline uninstall                            Remove statusLine and restore backup
+  better-agy statusline preview                              Preview rendered ANSI statusLine
+  better-agy title install|uninstall|preview                 Manage dynamic terminal window title
+  better-agy validate                                        Validate all plugins & marketplace.json (--strict)
+  better-agy doctor                                          Check Node, agy, git, and settings.json health
+  better-agy preview <image-path> [--open]                   Render image preview directly in a real TTY
+`)
+}
+
+/**
+ * Main CLI entrypoint.
+ * @param {string[]} argv
+ * @param {{ stdout?: NodeJS.WritableStream, stderr?: NodeJS.WritableStream, env?: NodeJS.ProcessEnv }} [io]
+ * @returns {Promise<number>}
+ */
+export async function runCli (argv, io = {}) {
+  const stdout = io.stdout ?? process.stdout
+  const stderr = io.stderr ?? process.stderr
+  const env = io.env ?? process.env
+  const [cmd, sub, ...rest] = argv
+
+  if (!cmd || cmd === 'help' || cmd === '-h' || cmd === '--help') {
+    printHelp(stdout)
+    return 0
+  }
+
+  if (cmd === 'list') {
+    const installed = new Map(listInstalledPlugins({ env }).map(p => [p.name, p]))
+    for (const p of loadCatalog()) {
+      const state = installed.get(p.name)
+      const badge = state ? (state.enabled ? '[enabled]' : '[disabled]') : '[available]'
+      stdout.write(`${p.name.padEnd(15)} ${badge.padEnd(12)} ${p.description}\n`)
+    }
+    return 0
+  }
+
+  if (cmd === 'install') {
+    const args = [sub, ...rest].filter(Boolean)
+    const flags = new Set(args.filter(a => a.startsWith('--')))
+    const positional = args.filter(a => !a.startsWith('--'))
+    const catalog = loadCatalog()
+    const names = positional.length === 0 || positional.includes('all')
+      ? catalog.map(p => p.name)
+      : [...new Set(positional)]
+
+    // Validate every requested plugin name before mutating installed state.
+    for (const name of names) {
+      if (!catalog.some(p => p.name === name)) {
+        stderr.write(`Unknown plugin: ${name}\n`)
+        return 1
+      }
+    }
+
+    for (const name of names) {
+      const entry = catalog.find(p => p.name === name)
+      const absDir = path.resolve(REPO_ROOT, entry.source)
+      stdout.write(`Installing ${name}...\n`)
+      const code = runAgy(['plugin', 'install', absDir])
+      if (code !== 0) return code
+    }
+    if (flags.has('--statusline') || flags.has('--with-statusline')) {
+      const res = installStatusLine({ env, replace: flags.has('--replace') })
+      stdout.write(`StatusLine installed → ${res.settingsPath}\n`)
+    }
+    if (flags.has('--title') || flags.has('--with-title')) {
+      const res = installTitle({ env })
+      stdout.write(`Window title installed → ${res.settingsPath}\n`)
+    }
+    return 0
+  }
+
+  if (cmd === 'uninstall') {
+    const args = [sub, ...rest].filter(Boolean)
+    const positional = args.filter(a => !a.startsWith('--'))
+    const names = positional.length === 0 || positional.includes('all')
+      ? loadCatalog().map(p => p.name)
+      : [...new Set(positional)]
+    let failed = 0
+    for (const name of names) {
+      stdout.write(`Uninstalling ${name}...\n`)
+      const code = runAgy(['plugin', 'uninstall', name])
+      if (code !== 0) failed++
+    }
+    return failed === 0 ? 0 : 1
+  }
+
+  if (cmd === 'statusline') {
+    if (sub === 'install') {
+      const res = installStatusLine({ env, replace: rest.includes('--replace') })
+      stdout.write(`Installed better-agy statusLine → ${res.settingsPath}\n`)
+      if (res.backedUp) stdout.write('Previous statusLine backed up.\n')
+      return 0
+    }
+    if (sub === 'uninstall') {
+      const res = uninstallStatusLine({ env })
+      stdout.write(`Removed better-agy statusLine from ${res.settingsPath}${res.restored ? ' (restored backup)' : ''}.\n`)
+      return 0
+    }
+    if (sub === 'preview' || !sub) {
+      const line = renderStatusLine(samplePayload(), {
+        enabledPlugins: new Set(['context-meter', 'token-meter', 'sub-meter']),
+        env
+      })
+      stdout.write(`${line}\n`)
+      return 0
+    }
+  }
+
+  if (cmd === 'title') {
+    if (sub === 'install') {
+      const res = installTitle({ env })
+      stdout.write(`Installed better-agy title → ${res.settingsPath}\n`)
+      return 0
+    }
+    if (sub === 'uninstall') {
+      const res = uninstallTitle({ env })
+      stdout.write(`Removed better-agy title from ${res.settingsPath}.\n`)
+      return 0
+    }
+    if (sub === 'preview' || !sub) {
+      stdout.write(`${renderTitle(samplePayload())}\n`)
+      return 0
+    }
+  }
+
+  if (cmd === 'validate') {
+    let failed = 0
+    const catalog = loadCatalog()
+    if (catalog.length === 0) {
+      stderr.write('marketplace.json lists no plugins.\n')
+      return 1
+    }
+    for (const p of catalog) {
+      const absDir = path.resolve(REPO_ROOT, p.source)
+      const manifest = readJsonSafe(path.join(absDir, 'plugin.json'), null)
+      if (!manifest || manifest.name !== p.name || manifest.version !== p.version || manifest.description !== p.description) {
+        stderr.write(`Catalog mismatch for ${p.name}: check marketplace.json vs ${p.source}/plugin.json\n`)
+        failed++
+        continue
+      }
+      stdout.write(`Validating ${p.name}...\n`)
+      const code = runAgy(['plugin', 'validate', '--strict', absDir])
+      if (code !== 0) failed++
+    }
+    if (failed === 0) {
+      stdout.write(`Catalog check passed (${catalog.length} plugins matched marketplace.json).\n`)
+    } else {
+      stderr.write(`Validation failed (${failed} plugin(s) had errors).\n`)
+    }
+    return failed === 0 ? 0 : 1
+  }
+
+  if (cmd === 'doctor') {
+    const paths = resolvePaths(env)
+    const agyOk = spawnSync('agy', ['--help'], { stdio: 'ignore' }).status === 0
+    const gitOk = spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0
+    const nodeMajor = Number(process.versions.node.split('.')[0])
+    const settings = readJsonSafe(paths.settingsJson, {})
+    const installed = listInstalledPlugins({ env })
+    const catalogNames = new Set(loadCatalog().map(p => p.name))
+    const ours = installed.filter(p => catalogNames.has(p.name))
+
+    stdout.write(`Node.js:    ${process.version} ${nodeMajor >= 22 ? '✓' : '✖ (requires >=22)'}\n`)
+    stdout.write(`agy CLI:    ${agyOk ? '✓ available' : '✖ not found'}\n`)
+    stdout.write(`git:        ${gitOk ? '✓ available' : '✖ not found'}\n`)
+    stdout.write(`statusLine: ${settings.statusLine?.command || '(not configured)'}\n`)
+    stdout.write(`title:      ${settings.title?.command || '(not configured)'}\n`)
+    stdout.write(`plugins:    ${ours.length}/${catalogNames.size} better-agy plugins installed\n`)
+    return nodeMajor >= 22 && agyOk && gitOk ? 0 : 1
+  }
+
+  if (cmd === 'preview') {
+    if (!sub) {
+      stderr.write('Usage: better-agy preview <image-path> [--open]\n')
+      return 1
+    }
+    const script = path.join(REPO_ROOT, 'plugins', 'image-preview', 'scripts', 'render.mjs')
+    const res = spawnSync(process.execPath, [script, sub, '--mode', 'tty', ...rest], { stdio: 'inherit' })
+    return res.status ?? 1
+  }
+
+  stderr.write(`Unknown command: ${cmd}\n`)
+  printHelp(stderr)
+  return 1
+}
+
+function isDirectRun () {
+  try {
+    return fs.realpathSync(process.argv[1] || '') === fs.realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isDirectRun()) {
+  runCli(process.argv.slice(2)).then(code => process.exit(code))
+}
