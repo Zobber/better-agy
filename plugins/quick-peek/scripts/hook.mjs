@@ -62,9 +62,11 @@ export function handlePostInvocation (payload) {
   if (files.length === 0) return {}
 
   const items = files.map(f => {
-    const url = pathToFileURL(f.absPath).href
+    const hash = f.line ? (f.endLine ? `#L${f.line}-L${f.endLine}` : `#L${f.line}`) : ''
+    const label = f.line ? (f.endLine ? `${f.relPath}:${f.line}-${f.endLine}` : `${f.relPath}:${f.line}`) : f.relPath
+    const url = `${pathToFileURL(f.absPath).href}${hash}`
     const meta = f.lines !== null ? `${f.lines}L · ${formatBytes(f.sizeBytes)}` : formatBytes(f.sizeBytes)
-    return `[${f.relPath}](${url}) *(${meta})*`
+    return `[${label}](${url}) *(${meta})*`
   })
 
   return {

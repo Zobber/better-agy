@@ -3,8 +3,8 @@
 Antigravity native adaptation of `quick-peek` from `midudev/better-claude`.
 
 ## What it does
-- After each turn (`PostInvocation`), scans the model's reply for existing workspace file paths and displays a compact zero-context `user_markdown` card with clickable `file://` links, line counts, and file sizes.
-- Ships `/peek <path> [start-end] [--open]` to preview numbered code snippets or reveal any file in Finder / your OS file manager.
+- After each turn (`PostInvocation`), scans the model's reply for existing workspace file paths (including root dotfiles like `.gitignore`, hidden folders like `.github/`, and `:line` / `:start-end` references) and displays a compact zero-context `user_markdown` card with clickable `file://` (`#L<n>`) links, line counts, and file sizes.
+- Ships `/peek <path[:line|-end]> [start-end] [--open]` to preview numbered code snippets (centered around `:line`) or reveal any file in Finder, Explorer (Windows & WSL), or `xdg-open`.
 
 ## Install
 ```bash

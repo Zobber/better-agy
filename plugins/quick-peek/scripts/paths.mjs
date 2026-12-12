@@ -5,7 +5,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const CANDIDATE_RE = /(?:^|[\s(`"'])([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,10})(?=$|[\s)`"',:;!?]|\.(?:$|\s))/g
+// Matches root dotfiles (.gitignore), hidden folders (.github/ci.yml), regular files, and optional :line(-end) suffixes.
+const CANDIDATE_RE = /(?:^|[\s(`"'])(\.[A-Za-z0-9_-][A-Za-z0-9_.-]*|[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,10})(?::(\d+)(?:-(\d+))?(?::\d+)?)?(?=$|[\s)`"',:;!?]|\.(?:$|\s))/g
 
 function countLinesFast (filePath, sizeBytes) {
   if (sizeBytes > 256 * 1024) return null
@@ -41,6 +42,10 @@ export function extractExistingPaths (markdown, cwd, limit = 6) {
   for (const match of stripped.matchAll(CANDIDATE_RE)) {
     const raw = match[1].replace(/^\.\//, '')
     if (!raw) continue
+    const parsedLine = match[2] ? Number(match[2]) : null
+    const parsedEnd = match[3] ? Number(match[3]) : null
+    const line = parsedLine && parsedLine > 0 ? parsedLine : null
+    const endLine = line && parsedEnd && parsedEnd >= line ? parsedEnd : null
 
     const absPath = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(rootDir, raw)
     let realPath
@@ -65,7 +70,9 @@ export function extractExistingPaths (markdown, cwd, limit = 6) {
       absPath: realPath,
       relPath: (!relPath || relPath.startsWith('..') || path.isAbsolute(relPath)) ? realRel : relPath,
       sizeBytes: stat.size,
-      lines: countLinesFast(realPath, stat.size)
+      lines: countLinesFast(realPath, stat.size),
+      line,
+      endLine
     })
     if (results.length >= limit) break
   }
