@@ -178,7 +178,8 @@ function samplePayload () {
     cwd: process.cwd(),
     workspace: { project_dir: process.cwd(), current_dir: process.cwd() },
     agent_state: 'working',
-    model: { id: 'gemini-pro', display_name: 'Gemini Pro', effort: 'high' },
+    terminal_width: process.stdout.columns || 110,
+    model: { id: 'Gemini 4 Neon (High)', display_name: 'Gemini 4 Neon (High)', effort: 'high' },
     context_window: {
       used_percentage: 62,
       total_input_tokens: 18400,
@@ -186,7 +187,8 @@ function samplePayload () {
       current_usage: { input_tokens: 1400, output_tokens: 380, cache_read_input_tokens: 6200 }
     },
     quota: {
-      'gemini-pro': { remaining_fraction: 0.78, reset_in_seconds: 9420 }
+      'gemini-weekly': { remaining_fraction: 0.78, reset_in_seconds: 183600 },
+      'gemini-5h': { remaining_fraction: 0.42, reset_in_seconds: 9420 }
     }
   }
 }
