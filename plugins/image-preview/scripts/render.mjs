@@ -6,11 +6,15 @@
  * - `--mode tty`: renders inline via Kitty or iTerm2 graphics protocol when attached to a TTY.
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { inspectImage } from './inspect.mjs'
+
+// Open via shell default viewer without leaking explorer.exe processes; path passes strictly via env var.
+const WIN_OPEN_PS = 'if ($env:BETTER_AGY_PATH) { Invoke-Item -LiteralPath $env:BETTER_AGY_PATH }'
 
 function formatSize (bytes) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -18,14 +22,70 @@ function formatSize (bytes) {
   return `${bytes} B`
 }
 
-function openExternal (absPath) {
-  if (process.platform === 'darwin') {
-    // qlmanage opens macOS QuickLook; fall back to `open` if unavailable.
-    const ql = spawnSync('qlmanage', ['-p', absPath], { stdio: 'ignore' })
-    return ql.status === 0 || spawnSync('open', [absPath], { stdio: 'ignore' }).status === 0
+function isWslEnv (platform, env, release) {
+  if (platform !== 'linux') return false
+  return Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP) || /microsoft/i.test(release || '')
+}
+
+function defaultToWindowsPath (linuxPath) {
+  const res = spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' })
+  return res.status === 0 ? res.stdout.trim() : null
+}
+
+function appendWslEnv (existing, varName) {
+  const parts = String(existing || '').split(':').filter(Boolean)
+  if (!parts.some(p => p.split('/')[0] === varName)) parts.push(varName)
+  return parts.join(':')
+}
+
+/**
+ * Build the safe OS viewer command for macOS, Linux, Windows, and WSL.
+ * @param {string} absPath
+ * @param {{ platform?: string, env?: NodeJS.ProcessEnv, release?: string, toWindowsPath?: (p: string) => string | null }} [opts]
+ */
+export function buildOpenCommand (absPath, opts = {}) {
+  const platform = opts.platform ?? process.platform
+  const env = opts.env ?? process.env
+  const release = opts.release ?? os.release()
+
+  if (platform === 'darwin') {
+    return { cmd: 'qlmanage', args: ['-p', absPath], fallback: { cmd: 'open', args: [absPath] }, env, detached: false }
   }
-  if (process.platform === 'win32') return spawnSync('explorer.exe', [absPath], { stdio: 'ignore' }).status === 0
-  return spawnSync('xdg-open', [absPath], { stdio: 'ignore' }).status === 0
+
+  const wsl = isWslEnv(platform, env, release)
+  if (platform === 'win32' || wsl) {
+    const winPath = wsl ? (opts.toWindowsPath ?? defaultToWindowsPath)(absPath) : absPath
+    if (!winPath) return null
+    const encoded = Buffer.from(WIN_OPEN_PS, 'utf16le').toString('base64')
+    const childEnv = { ...env, BETTER_AGY_PATH: winPath }
+    if (wsl) childEnv.WSLENV = appendWslEnv(env.WSLENV, 'BETTER_AGY_PATH')
+    return {
+      cmd: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      env: childEnv,
+      detached: true
+    }
+  }
+
+  return { cmd: 'xdg-open', args: [absPath], env, detached: true }
+}
+
+function openExternal (absPath) {
+  const spec = buildOpenCommand(absPath)
+  if (!spec) return false
+  if (spec.detached) {
+    try {
+      const child = spawn(spec.cmd, spec.args, { detached: true, stdio: 'ignore', env: spec.env })
+      child.unref()
+      return true
+    } catch {
+      return false
+    }
+  }
+  const res = spawnSync(spec.cmd, spec.args, { stdio: 'ignore', env: spec.env })
+  if (res.status === 0) return true
+  if (spec.fallback) return spawnSync(spec.fallback.cmd, spec.fallback.args, { stdio: 'ignore', env: spec.env }).status === 0
+  return false
 }
 
 const MAX_INLINE_TTY_BYTES = 10 * 1024 * 1024
