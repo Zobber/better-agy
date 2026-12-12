@@ -14,10 +14,27 @@ function defaultDataDir () {
 }
 
 function compact (n) {
-  const v = Math.max(0, Number(n) || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return String(Math.round(v))
+  const num = Number(n)
+  if (!Number.isFinite(num) || num <= 0) return '0'
+  const v = Math.floor(num + 0.5)
+  if (v < 1_000) return String(v)
+  const units = [
+    [1_000_000_000, 'B'],
+    [1_000_000, 'M'],
+    [1_000, 'k']
+  ]
+  for (let i = 0; i < units.length; i++) {
+    const [base, suffix] = units[i]
+    if (v >= base) {
+      const tenths = Math.floor((v / base) * 10 + 0.5)
+      if (tenths >= 10_000 && i > 0) {
+        const [nextBase, nextSuffix] = units[i - 1]
+        return `${(Math.floor((v / nextBase) * 10 + 0.5) / 10).toFixed(1)}${nextSuffix}`
+      }
+      return `${(tenths / 10).toFixed(1)}${suffix}`
+    }
+  }
+  return String(v)
 }
 
 function readTranscriptTotals (transcriptPath) {
