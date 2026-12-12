@@ -241,8 +241,13 @@ function buildInstallPrompt (names, opts = {}) {
 function renderLiveStatusLine () {
   const container = $('#live-statusline')
   const parts = []
-  if (state.selected.has('context-meter')) {
-    parts.push(el('span', { className: 'c-yellow', textContent: '██████░░░░ 62% · /compact' }))
+  if (state.selected.has('sub-meter')) {
+    parts.push(el('span', {}, [
+      el('span', { className: 'c-dim', textContent: 'quota ' }),
+      el('span', { className: 'c-green', textContent: '7d ██████░░ 78% (2d3h)' }),
+      el('span', { className: 'c-dim', textContent: ' · ' }),
+      el('span', { className: 'c-yellow', textContent: '5h ███░░░░░ 42% (2h37m)' })
+    ]))
   }
   if (state.selected.has('token-meter')) {
     parts.push(el('span', {}, [
@@ -252,9 +257,6 @@ function renderLiveStatusLine () {
       el('span', { className: 'c-dim', textContent: 'Σ18.4k/4.2k' })
     ]))
   }
-  if (state.selected.has('sub-meter')) {
-    parts.push(el('span', { className: 'c-green', textContent: 'quota ██████░░ 78% · 2h37m' }))
-  }
   if (state.selected.has('after')) {
     parts.push(el('span', { className: 'c-green', textContent: 'after ▶ +2' }))
   }
@@ -263,6 +265,12 @@ function renderLiveStatusLine () {
   }
   if (state.selected.has('narrator')) {
     parts.push(el('span', { className: 'c-blue', textContent: '🔊 narrator' }))
+  }
+  if (state.selected.has('context-meter')) {
+    parts.push(el('span', {}, [
+      el('span', { className: 'c-dim', textContent: 'ctx ' }),
+      el('span', { className: 'c-yellow', textContent: '██████░░░░ 62% · /compact' })
+    ]))
   }
 
   const nodes = []
@@ -308,9 +316,9 @@ function buildDemo (name) {
 
   if (name === 'context-meter') {
     const stages = [
-      { label: '28%', bar: '███░░░░░░░ 28%', cls: 'dim', note: 'Plenty of room — stays quiet gray.' },
-      { label: '62%', bar: '██████░░░░ 62% · /compact', cls: 'warn', note: 'Crosses warnAt (50%) — nudges /compact.' },
-      { label: '84%', bar: '████████░░ 84% · /new', cls: 'err', note: 'Crosses dangerAt (75%) — warns /new.' }
+      { label: '28%', bar: 'ctx ███░░░░░░░ 28%', cls: 'cmd', note: 'Plenty of room — stays calm cyan on the right.' },
+      { label: '62%', bar: 'ctx ██████░░░░ 62% · /compact', cls: 'warn', note: 'Crosses warnAt (50%) — nudges /compact.' },
+      { label: '84%', bar: 'ctx ████████░░ 84% · /new', cls: 'err', note: 'Crosses dangerAt (75%) — warns /new.' }
     ]
     let idx = 1
     const line = el('p', { className: 'line' })
@@ -359,9 +367,9 @@ function buildDemo (name) {
 
   if (name === 'sub-meter') {
     const views = {
-      auto: { text: 'quota ██████░░ 78% · 2h37m', cls: 'ok' },
-      lowest: { text: 'quota ██░░░░░░ 19% · 41m', cls: 'err' },
-      all: { text: 'quota pro 42% · flash 91%', cls: 'warn' }
+      auto: { text: 'quota 7d ██████░░ 78% (2d3h) · 5h ███░░░░░ 42% (2h37m)', cls: 'ok' },
+      lowest: { text: 'quota 5h ██░░░░░░ 19% (41m)', cls: 'err' },
+      all: { text: 'quota gemini-5h 42% · gemini-weekly 78%', cls: 'warn' }
     }
     const bar = el('p', { className: 'line ok', textContent: views.auto.text })
     const controls = el('div', { className: 'demo-controls' })
@@ -584,7 +592,7 @@ function buildDemo (name) {
 
   if (name === 'quick-peek') {
     const snippets = {
-      'lib/statusline.mjs': '1 | #!/usr/bin/env node\n2 | // Composable statusLine engine (80 lines · 2.4 KB)\n3 | export function renderStatusLine (payload, options = {}) {',
+      'lib/statusline.mjs': '1 | #!/usr/bin/env node\n2 | // Composable statusLine engine (quota left · ctx right)\n3 | export function renderStatusLine (payload, options = {}) {',
       'bin/better-agy.mjs': '1 | #!/usr/bin/env node\n2 | // CLI manager & atomic 0600 settings.json merger\n3 | export function installStatusLine (options = {}) {'
     }
     const card = el('pre', { className: 'preview-box', textContent: snippets['lib/statusline.mjs'] })
