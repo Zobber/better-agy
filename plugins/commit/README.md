@@ -13,4 +13,5 @@ agy plugin install ./plugins/commit
 ```
 
 ## Usage
-Run `/commit` in chat, or delegate via the bundled `committer` fast subagent.
+- Run `/commit` in chat (or `/commit --lang es` for a single turn), or delegate via the bundled `committer` fast subagent.
+- Persist a default commit language via `/commit lang <en|es|auto>` (default: `en`).
