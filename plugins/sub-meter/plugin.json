@@ -3,7 +3,7 @@
   "name": "sub-meter",
   "displayName": "Sub Meter",
   "version": "0.1.0",
-  "description": "Displays remaining Antigravity subscription quota and reset countdown in the agy-cli statusLine.",
+  "description": "Displays remaining Antigravity weekly (7d) and 5-hour (5h) subscription quota bars with reset countdowns in the agy-cli statusLine.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/quota-bar status",

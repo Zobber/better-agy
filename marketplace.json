@@ -46,14 +46,14 @@
     {
       "name": "context-meter",
       "source": "./plugins/context-meter",
-      "description": "Color-coded context window usage bar in the agy-cli statusLine: gray, yellow for /compact, and red for /new.",
+      "description": "Right-aligned session context window bar (ctx) in the agy-cli statusLine: cyan, yellow for /compact, and red for /new.",
       "version": "0.1.0",
       "category": "productivity"
     },
     {
       "name": "sub-meter",
       "source": "./plugins/sub-meter",
-      "description": "Displays remaining Antigravity subscription quota and reset countdown in the agy-cli statusLine.",
+      "description": "Displays remaining Antigravity weekly (7d) and 5-hour (5h) subscription quota bars with reset countdowns in the agy-cli statusLine.",
       "version": "0.1.0",
       "category": "productivity"
     },

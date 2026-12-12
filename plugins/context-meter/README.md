@@ -1,7 +1,7 @@
 # Context Meter
 
-Displays the active session's context window fill as a color-coded bar in `agy-cli`'s statusLine:
-- Gray below `warnAt` (default `50%`)
+Displays the active session's context window fill as a clearly labeled (`ctx`) color-coded bar on the right side of `agy-cli`'s statusLine:
+- Cyan below `warnAt` (default `50%`)
 - Yellow (`· /compact`) between `warnAt` and `dangerAt` (default `75%`)
 - Red (`· /new`) at or above `dangerAt`
 
