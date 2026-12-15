@@ -58,14 +58,29 @@ agy plugin install ./better-agy/plugins/time-machine
 ## CLI
 
 ```bash
-better-agy list                                              # Compare catalog vs installed plugins
-better-agy install [plugin...|all] [--statusline] [--title]  # Install selected plugins via agy
-better-agy uninstall [plugin...|all]                         # Remove installed plugins
+better-agy list                                                              # Compare catalog vs installed plugins
+better-agy install [plugin...|all] [--statusline] [--title] [--no-auto-update]
+better-agy uninstall [plugin...|all]                                         # Remove installed plugins
+better-agy update [--check] [--force]                                        # Check for and install newer releases
+better-agy autoupdate [on|off|status]                                        # Toggle automatic 6h background updates
 better-agy statusline install [--replace] | uninstall | preview
 better-agy title install | uninstall | preview
-better-agy preview <image-path> [--open]                     # Inline Kitty/iTerm2 render in a TTY
-better-agy validate                                          # Strict manifest + catalog verification
-better-agy doctor                                            # Environment and settings check
+better-agy preview <image-path> [--open]                                     # Inline Kitty/iTerm2 render in a TTY
+better-agy validate                                                          # Strict manifest + catalog verification
+better-agy doctor                                                            # Environment, updater, and settings check
+```
+
+## Auto-Updates
+
+When installed with `statusLine`, `better-agy` checks GitHub every **6 hours** in a detached background process (never blocking `agy`). When a newer version is published, it automatically updates only your currently installed `better-agy` plugins and runtime `lib/` while preserving all preferences in `plugin_data/` and `settings.json`, then displays a brief `↻ vX.Y.Z (restart agy)` notice in the `statusLine`.
+
+```bash
+# Check or update manually at any time (even after zero-clone curl | sh install)
+node ~/.gemini/antigravity-cli/better-agy/updater.mjs check
+node ~/.gemini/antigravity-cli/better-agy/updater.mjs update
+
+# Disable or re-enable automatic background updates (or set BETTER_AGY_AUTO_UPDATE=0)
+node ~/.gemini/antigravity-cli/better-agy/updater.mjs autoupdate off
 ```
 
 ## License

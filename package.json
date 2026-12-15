@@ -1,6 +1,6 @@
 {
   "name": "better-agy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plugins, lifecycle hooks, skills, and composable terminal meters for Google Antigravity (agy-cli), inspired by midudev/better-claude.",
   "type": "module",
   "license": "MIT",
