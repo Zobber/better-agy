@@ -17,6 +17,7 @@ import {
   checkForUpdates,
   loadUpdateConfig,
   loadUpdateState,
+  parseIntervalHours,
   performUpdate,
   saveUpdateConfig,
   saveUpdateState
@@ -254,7 +255,7 @@ Usage:
                                                                            Install plugin(s) via agy plugin install
   better-agy uninstall [plugin...|all]                                     Uninstall plugin(s) via agy plugin uninstall
   better-agy update [--check] [--force]                                    Check for and install newer better-agy releases
-  better-agy autoupdate [on|off|status]                                    Toggle automatic 6h background updates
+  better-agy autoupdate [on|off|status|interval <hours>]                   Configure automatic background updates
   better-agy statusline install [--replace]                                Wire composable statusLine into settings.json
   better-agy statusline uninstall                                          Remove statusLine and restore backup
   better-agy statusline preview                                            Preview rendered ANSI statusLine
@@ -336,8 +337,12 @@ export async function runCli (argv, io = {}) {
 
   if (cmd === 'update') {
     const flags = new Set([sub, ...rest].filter(Boolean))
+    const st = loadUpdateState({ env })
+    const currentVersion = st.installedVersion && st.installedVersion !== '0.0.0'
+      ? st.installedVersion
+      : packageVersion()
     if (flags.has('--check')) {
-      const res = await checkForUpdates({ env, currentVersion: loadUpdateState({ env }).installedVersion || packageVersion() })
+      const res = await checkForUpdates({ env, currentVersion })
       if (!res.ok) {
         stderr.write(`Update check failed: ${res.error}\n`)
         return 1
@@ -351,7 +356,7 @@ export async function runCli (argv, io = {}) {
       }
       return 0
     }
-    const res = await performUpdate({ env, force: flags.has('--force') })
+    const res = await performUpdate({ env, currentVersion, force: flags.has('--force') })
     if (!res.ok) {
       stderr.write(`Update failed: ${res.error}\n`)
       return 1
@@ -368,6 +373,16 @@ export async function runCli (argv, io = {}) {
     if (sub === 'on' || sub === 'off') {
       const cfg = saveUpdateConfig({ autoUpdate: sub === 'on' }, { env })
       stdout.write(`better-agy auto-update ${cfg.autoUpdate ? 'enabled' : 'disabled'} (checks every ${Math.round(cfg.intervalMs / 3600000)}h).\n`)
+      return 0
+    }
+    if (sub === 'interval') {
+      const hours = parseIntervalHours(rest[0])
+      if (!hours) {
+        stderr.write('Interval must be a whole number of hours between 1 and 168.\n')
+        return 1
+      }
+      saveUpdateConfig({ intervalMs: hours * 60 * 60 * 1000 }, { env })
+      stdout.write(`better-agy update check interval set to ${hours}h.\n`)
       return 0
     }
     if (!sub || sub === 'status') {
@@ -412,6 +427,7 @@ export async function runCli (argv, io = {}) {
     if (sub === 'preview' || !sub) {
       const line = renderStatusLine(samplePayload(), {
         enabledPlugins: new Set(['context-meter', 'token-meter', 'sub-meter']),
+        betterAgyDir: '',
         env
       })
       stdout.write(`${line}\n`)

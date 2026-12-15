@@ -62,7 +62,7 @@ better-agy list                                                              # C
 better-agy install [plugin...|all] [--statusline] [--title] [--no-auto-update]
 better-agy uninstall [plugin...|all]                                         # Remove installed plugins
 better-agy update [--check] [--force]                                        # Check for and install newer releases
-better-agy autoupdate [on|off|status]                                        # Toggle automatic 6h background updates
+better-agy autoupdate [on|off|status|interval <hours>]                       # Configure automatic background updates
 better-agy statusline install [--replace] | uninstall | preview
 better-agy title install | uninstall | preview
 better-agy preview <image-path> [--open]                                     # Inline Kitty/iTerm2 render in a TTY
@@ -72,14 +72,15 @@ better-agy doctor                                                            # E
 
 ## Auto-Updates
 
-When installed with `statusLine`, `better-agy` checks GitHub every **6 hours** in a detached background process (never blocking `agy`). When a newer version is published, it automatically updates only your currently installed `better-agy` plugins and runtime `lib/` while preserving all preferences in `plugin_data/` and `settings.json`, then displays a brief `↻ vX.Y.Z (restart agy)` notice in the `statusLine`.
+When installed with `statusLine` or `title`, `better-agy` checks GitHub every **6 hours** in a detached background process (never blocking `agy`). When a newer version is published, it atomically updates only your currently installed `better-agy` plugins and runtime `lib/` while preserving all preferences in `plugin_data/` and `settings.json`, then displays a brief `↻ vX.Y.Z (restart agy)` notice until you restart `agy`.
 
 ```bash
 # Check or update manually at any time (even after zero-clone curl | sh install)
 node ~/.gemini/antigravity-cli/better-agy/updater.mjs check
 node ~/.gemini/antigravity-cli/better-agy/updater.mjs update
 
-# Disable or re-enable automatic background updates (or set BETTER_AGY_AUTO_UPDATE=0)
+# Tune interval or disable automatic updates (or set BETTER_AGY_AUTO_UPDATE=0)
+node ~/.gemini/antigravity-cli/better-agy/updater.mjs autoupdate interval 24
 node ~/.gemini/antigravity-cli/better-agy/updater.mjs autoupdate off
 ```
 
