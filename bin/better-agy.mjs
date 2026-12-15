@@ -26,6 +26,30 @@ function readJsonSafe (filePath, fallback = {}) {
   }
 }
 
+/**
+ * Strictly read an existing JSON object file; returns {} only when absent (ENOENT).
+ * Throws on invalid JSON so we never silently wipe a user's settings.json.
+ */
+function readSettingsStrict (filePath) {
+  let raw
+  try {
+    raw = fs.readFileSync(filePath, 'utf8')
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return {}
+    throw err
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch (err) {
+    throw new Error(`Invalid JSON in ${filePath}: ${err.message} (refusing to overwrite)`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid JSON in ${filePath}: expected a top-level object (refusing to overwrite)`)
+  }
+  return parsed
+}
+
 /** Atomic write preserving agy's 0600 settings.json permissions. */
 function writeSettingsAtomic (settingsPath, data) {
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
@@ -60,11 +84,18 @@ function syncRuntimeLib (paths) {
   fs.chmodSync(path.join(paths.betterAgyDir, 'title.mjs'), 0o755)
 }
 
-/** Build a cross-platform `node <script>` command using an absolute path (avoids POSIX-only `~`). */
-function formatNodeCommand (scriptPath) {
-  const abs = path.resolve(scriptPath)
-  return /[\s"'&|;<>()]/.test(abs) ? `node "${abs.replace(/"/g, '\\"')}"` : `node ${abs}`
+/** Build a cross-platform `node <script>` command using an absolute path (avoids POSIX-only `~` and shell expansion). */
+export function formatNodeCommand (scriptPath, platform = process.platform) {
+  const abs = platform === 'win32' ? scriptPath : path.resolve(scriptPath)
+  if (platform === 'win32') {
+    return /[\s"'&|;<>()%^]/.test(abs) ? `node "${abs.replace(/"/g, '\\"')}"` : `node ${abs}`
+  }
+  // Single-quote on POSIX whenever any shell metacharacter (including $, `, \, or spaces) is present.
+  return /[^A-Za-z0-9_./:-]/.test(abs) ? `node '${abs.replace(/'/g, "'\\''")}'` : `node ${abs}`
 }
+
+const BETTER_AGY_STATUSLINE_RE = /better-agy[\\/]statusline\.mjs/
+const BETTER_AGY_TITLE_RE = /better-agy[\\/]title\.mjs/
 
 /**
  * Install the composable better-agy statusLine into ~/.gemini/antigravity-cli/settings.json.
@@ -73,14 +104,14 @@ function formatNodeCommand (scriptPath) {
  */
 export function installStatusLine (options = {}) {
   const paths = resolvePaths(options.env)
+  const settings = readSettingsStrict(paths.settingsJson)
   syncRuntimeLib(paths)
 
-  const settings = readJsonSafe(paths.settingsJson, {})
   const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
   const backup = readJsonSafe(backupPath, {})
   let backedUp = false
 
-  if (settings.statusLine && !String(settings.statusLine.command || '').includes('better-agy/statusline.mjs')) {
+  if (settings.statusLine && !BETTER_AGY_STATUSLINE_RE.test(String(settings.statusLine.command || ''))) {
     backup.statusLine = settings.statusLine
     writeSettingsAtomic(backupPath, backup)
     backedUp = true
@@ -109,7 +140,7 @@ export function uninstallStatusLine (options = {}) {
   if (!fs.existsSync(paths.settingsJson) && !backup.statusLine) {
     return { settingsPath: paths.settingsJson, restored: false }
   }
-  const settings = readJsonSafe(paths.settingsJson, {})
+  const settings = readSettingsStrict(paths.settingsJson)
   let restored = false
 
   if (backup.statusLine) {
@@ -127,12 +158,12 @@ export function uninstallStatusLine (options = {}) {
 /** Install better-agy's dynamic terminal window title script into settings.json. */
 export function installTitle (options = {}) {
   const paths = resolvePaths(options.env)
+  const settings = readSettingsStrict(paths.settingsJson)
   syncRuntimeLib(paths)
 
-  const settings = readJsonSafe(paths.settingsJson, {})
   const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
   const backup = readJsonSafe(backupPath, {})
-  if (settings.title && !String(settings.title.command || '').includes('better-agy/title.mjs')) {
+  if (settings.title && !BETTER_AGY_TITLE_RE.test(String(settings.title.command || ''))) {
     backup.title = settings.title
     writeSettingsAtomic(backupPath, backup)
   }
@@ -156,7 +187,7 @@ export function uninstallTitle (options = {}) {
   if (!fs.existsSync(paths.settingsJson) && !backup.title) {
     return { settingsPath: paths.settingsJson }
   }
-  const settings = readJsonSafe(paths.settingsJson, {})
+  const settings = readSettingsStrict(paths.settingsJson)
 
   if (backup.title) {
     settings.title = backup.title
@@ -312,6 +343,9 @@ export async function runCli (argv, io = {}) {
       stdout.write(`${line}\n`)
       return 0
     }
+    stderr.write(`Unknown statusline subcommand: ${sub}\n`)
+    printHelp(stderr)
+    return 1
   }
 
   if (cmd === 'title') {
@@ -329,6 +363,9 @@ export async function runCli (argv, io = {}) {
       stdout.write(`${renderTitle(samplePayload())}\n`)
       return 0
     }
+    stderr.write(`Unknown title subcommand: ${sub}\n`)
+    printHelp(stderr)
+    return 1
   }
 
   if (cmd === 'validate') {
@@ -401,5 +438,10 @@ function isDirectRun () {
 }
 
 if (isDirectRun()) {
-  runCli(process.argv.slice(2)).then(code => process.exit(code))
+  runCli(process.argv.slice(2))
+    .then(code => process.exit(code))
+    .catch(err => {
+      process.stderr.write(`Error: ${err.message}\n`)
+      process.exit(1)
+    })
 }

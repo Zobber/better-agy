@@ -76,6 +76,7 @@ function openExternal (absPath) {
   if (spec.detached) {
     try {
       const child = spawn(spec.cmd, spec.args, { detached: true, stdio: 'ignore', env: spec.env })
+      child.on('error', () => {})
       child.unref()
       return true
     } catch {
@@ -157,6 +158,10 @@ export function runCli (argv, write = s => process.stdout.write(s)) {
   write(`🖼 ${path.basename(absPath)} · ${meta.format} · ${dims} · ${formatSize(meta.sizeBytes)}\n${url}\n`)
 
   if (open) {
+    if (meta.format === 'UNKNOWN') {
+      write(`Refusing to open non-image file: ${absPath}\n`)
+      return 1
+    }
     openExternal(absPath)
   }
   return 0

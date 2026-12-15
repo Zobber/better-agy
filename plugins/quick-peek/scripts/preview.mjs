@@ -79,7 +79,8 @@ export function buildRevealCommand (filePath, opts = {}) {
   const wsl = isWslEnv(platform, env, release)
   if (platform === 'win32' || wsl) {
     const winPath = wsl ? (opts.toWindowsPath ?? defaultToWindowsPath)(abs) : abs
-    if (!winPath) return null
+    // Reject quotes or line breaks so /select,"<path>" cannot split into extra explorer.exe arguments.
+    if (!winPath || /["\r\n]/.test(winPath)) return null
     const encoded = Buffer.from(WIN_REVEAL_PS, 'utf16le').toString('base64')
     const childEnv = { ...env, BETTER_AGY_PATH: winPath }
     if (wsl) childEnv.WSLENV = appendWslEnv(env.WSLENV, 'BETTER_AGY_PATH')
@@ -101,6 +102,7 @@ export function revealInFileManager (filePath) {
   if (spec.detached) {
     try {
       const child = spawn(spec.cmd, spec.args, { detached: true, stdio: 'ignore', env: spec.env })
+      child.on('error', () => {})
       child.unref()
       return true
     } catch {
