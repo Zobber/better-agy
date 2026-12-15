@@ -54,7 +54,7 @@
       "name": "sub-meter",
       "source": "./plugins/sub-meter",
       "description": "Displays remaining Antigravity weekly (7d) and 5-hour (5h) subscription quota bars with reset countdowns in the agy-cli statusLine.",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "category": "productivity"
     },
     {

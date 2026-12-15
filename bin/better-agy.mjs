@@ -94,9 +94,10 @@ function packageVersion () {
 
 function syncRuntimeLib (paths, env) {
   copyDirRecursive(LIB_SRC, paths.betterAgyDir)
-  fs.chmodSync(path.join(paths.betterAgyDir, 'statusline.mjs'), 0o755)
-  fs.chmodSync(path.join(paths.betterAgyDir, 'title.mjs'), 0o755)
-  fs.chmodSync(path.join(paths.betterAgyDir, 'updater.mjs'), 0o755)
+  for (const binName of ['statusline.mjs', 'title.mjs', 'updater.mjs', 'quota-refresh.mjs']) {
+    const p = path.join(paths.betterAgyDir, binName)
+    if (fs.existsSync(p)) fs.chmodSync(p, 0o755)
+  }
   const ver = packageVersion()
   saveUpdateState({ installedVersion: ver, restartRequired: false }, { env })
 }

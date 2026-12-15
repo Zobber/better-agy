@@ -8,8 +8,9 @@ agy plugin install ./plugins/sub-meter
 better-agy statusline install
 ```
 
-## Modes
-Configure bucket selection via `/quota-bar mode <auto|lowest|all>`:
-- `auto` (default): matches the active model family (`gemini` or `3p`) and shows its weekly (`7d`) and 5-hour (`5h`) limits side-by-side.
-- `lowest`: always shows the single bucket with the lowest remaining quota.
-- `all`: displays a compact multi-bucket summary sorted from tightest to highest remaining quota (`quota gemini-5h 42% · gemini-weekly 78%`).
+## Modes & Live Sync
+Configure bucket selection or force an immediate quota sync via `/quota-bar`:
+- `/quota-bar mode auto` (default): matches the active model family (`gemini` or `3p`) and shows its weekly (`7d`) and 5-hour (`5h`) limits side-by-side.
+- `/quota-bar mode lowest`: always shows the single bucket with the lowest remaining quota.
+- `/quota-bar mode all`: displays a compact multi-bucket summary sorted from tightest to highest remaining quota (`quota gemini-5h 42% · gemini-weekly 78%`).
+- `/quota-bar refresh`: immediately syncs live quota via `agy usage --json` into `quota-cache.json` (the `statusLine` also auto-refreshes in the background every 2 minutes while active, and ticks reset timers live from ISO `reset_time`).
