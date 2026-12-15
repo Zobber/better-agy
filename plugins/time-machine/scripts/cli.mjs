@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { captureTree, diffStat, locate, move, MoveBlocked, pruneRefs, snapshot } from '../src/git.mjs'
+import { captureTree, commitExists, diffStat, listSessionRefIds, locate, move, MoveBlocked, pruneRefs, snapshot } from '../src/git.mjs'
 import { formatTimeline, nextId } from '../src/states.mjs'
 import { defaultDataDir, loadSession, resolveSessionId, saveSession } from '../src/store.mjs'
 
@@ -30,6 +30,19 @@ export function runCli (argv, opts = {}) {
   if (cmd === 'prune') {
     const days = arg ? Number(arg) : 14
     const dropped = pruneRefs(probe, Number.isFinite(days) ? days : 14)
+    const activeId = resolveSessionId(dataDir, probe.top, opts.sessionId) || resolveSessionId(dataDir, cwd, null)
+    if (activeId) {
+      const activeRepo = locate(cwd, activeId)
+      const activeSession = loadSession(dataDir, activeId)
+      const liveIds = listSessionRefIds(activeRepo)
+      const kept = activeSession.states.filter(s => liveIds.has(s.id))
+      if (kept.length !== activeSession.states.length) {
+        activeSession.states = kept
+        if (!liveIds.has(activeSession.cursor)) activeSession.cursor = kept.at(-1)?.id ?? null
+        if (!liveIds.has(activeSession.prevCursor)) activeSession.prevCursor = null
+        saveSession(dataDir, activeSession)
+      }
+    }
     write(`Pruned ${dropped} expired Time Machine snapshot ref(s).\n`)
     return 0
   }
@@ -53,6 +66,10 @@ export function runCli (argv, opts = {}) {
     const target = session.states.find(s => s.id === targetId)
     if (!target) {
       write(cmd === 'undo' ? 'Nothing to undo.\n' : `Snapshot #${arg} not found.\n`)
+      return 1
+    }
+    if (!commitExists(repo, target.commit)) {
+      write(`Snapshot #${target.id} is no longer available in git (it may have been pruned).\n`)
       return 1
     }
 

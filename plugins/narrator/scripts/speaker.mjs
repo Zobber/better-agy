@@ -66,6 +66,7 @@ export function speakDetached (text, opts = {}) {
   if (!spec) return false
   try {
     const child = spawn(spec.cmd, spec.args, { detached: true, stdio: 'ignore' })
+    child.on('error', () => {})
     child.unref()
     return true
   } catch {

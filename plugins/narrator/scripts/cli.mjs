@@ -43,11 +43,12 @@ export function runCli (argv, opts = {}) {
   }
 
   if (cmd === 'voice') {
-    if (arg && !isValidVoice(arg)) {
+    const voiceName = argv.slice(1).join(' ').trim()
+    if (voiceName && !isValidVoice(voiceName)) {
       write('Invalid voice name: use letters, digits, spaces, parentheses, dots, or hyphens (cannot start with "-").\n')
       return 1
     }
-    cfg.voice = arg || undefined
+    cfg.voice = voiceName || undefined
     saveConfig(dataDir, cfg)
     write(`Narrator voice set to ${cfg.voice || 'system default'}.\n`)
     return 0

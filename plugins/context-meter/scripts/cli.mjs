@@ -52,6 +52,10 @@ export function runCli (argv, opts = {}) {
         cfg.alerts = argv[++i] === 'on'
       }
     }
+    if (cfg.warnAt >= cfg.dangerAt) {
+      write(`Invalid thresholds: --warn (${cfg.warnAt}%) must be lower than --danger (${cfg.dangerAt}%).\n`)
+      return 1
+    }
     saveConfig(dataDir, cfg)
   }
 

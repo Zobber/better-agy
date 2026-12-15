@@ -12,6 +12,6 @@ agy plugin install ./plugins/narrator
 ## Usage
 - `/narrator` — toggle on/off
 - `/narrator on` / `/narrator off` / `/narrator status`
-- `/narrator voice <name>` — pin a specific OS voice (e.g., `Paulina`, `Samantha`)
-- `/narrator rate <wpm>` — adjust speaking rate
+- `/narrator voice <name>` — pin a specific macOS `say` voice (e.g., `Paulina`, `Samantha`)
+- `/narrator rate <wpm>` — adjust macOS `say` speaking rate (80–400 wpm)
 - `/narrator test` — speak a short sample sentence

@@ -11,9 +11,9 @@ disable-model-invocation: true
 
 If the user invoked `/commit lang <en|es|auto|code>` or `/commit status`, run `node <plugin-root>/scripts/config.mjs` (resolved as `../../scripts/config.mjs` relative to this `SKILL.md` file) with those arguments, return its output, and stop.
 
-1. Inspect the repository state and saved language preference in a single command:
+1. Inspect the repository state and saved language preference in a single command (replacing `<plugin-root>/scripts/config.mjs` with the resolved path of `../../scripts/config.mjs` relative to this `SKILL.md` file):
    ```bash
-   git branch --show-current && echo "---LANG---" && node ../../scripts/config.mjs status 2>/dev/null || echo "commit: language=en" && echo "---STATUS---" && git status --short && echo "---DIFF---" && (git diff HEAD 2>/dev/null || git diff --cached) && echo "---LOG---" && (git log --oneline -10 2>/dev/null || true)
+   git branch --show-current && echo "---LANG---" && (node "<plugin-root>/scripts/config.mjs" status 2>/dev/null || echo "commit: language=en") && echo "---STATUS---" && git status --short && echo "---DIFF---" && (git diff HEAD 2>/dev/null || git diff --cached) && echo "---LOG---" && (git log --oneline -10 2>/dev/null || true)
    ```
    If there are no changes to commit, report that clearly and stop.
 

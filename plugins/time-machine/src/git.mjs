@@ -45,7 +45,8 @@ function runGitStatus (args, opts = {}) {
 }
 
 function safeSessionTag (session) {
-  return String(session || 'default').replace(/[^a-zA-Z0-9._-]/g, '_')
+  // Restrict to [a-zA-Z0-9_-] so git check-ref-format never rejects `..`, leading `.`, or `.lock`.
+  return String(session || 'default').replace(/[^a-zA-Z0-9_-]/g, '_')
 }
 
 /**
@@ -112,6 +113,25 @@ export function treeOf (repo, commit) {
   return runGit(['rev-parse', `${commit}^{tree}`], { cwd: repo.top })
 }
 
+/** Check whether a commit object still exists in the git repository. */
+export function commitExists (repo, commit) {
+  if (!commit) return false
+  return runGitStatus(['cat-file', '-e', `${commit}^{commit}`], { cwd: repo.top }).status === 0
+}
+
+/** Return the set of numeric snapshot IDs currently pinned under refs/time-machine/<session>/. */
+export function listSessionRefIds (repo) {
+  const prefix = `${REF_ROOT}/${repo.session}/`
+  const res = runGitStatus(['for-each-ref', '--format=%(refname)', prefix], { cwd: repo.top })
+  const ids = new Set()
+  if (res.status !== 0 || !res.stdout.trim()) return ids
+  for (const ref of res.stdout.trim().split('\n')) {
+    const id = Number(ref.slice(prefix.length))
+    if (Number.isInteger(id)) ids.add(id)
+  }
+  return ids
+}
+
 /** Count changed files between two snapshot commits. */
 export function diffStat (repo, fromCommit, toCommit) {
   if (!fromCommit || !toCommit || fromCommit === toCommit) return { filesChanged: 0, files: [] }
@@ -172,7 +192,7 @@ export function pruneRefs (repo, maxAgeDays = 14, nowMs = Date.now()) {
     .trim()
     .split('\n')
     .map(line => line.split(' '))
-    .filter(([, unix]) => nowMs - Number(unix) * 1000 > maxAgeMs)
+    .filter(([, unix]) => nowMs - Number(unix) * 1000 >= maxAgeMs)
     .map(([ref]) => ref)
 
   if (toDelete.length === 0) return 0
