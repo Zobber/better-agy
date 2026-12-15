@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "time-machine",
   "displayName": "Time Machine",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Automatic git working-tree snapshots per turn with undoable /timeline restore, never touching HEAD or staged files.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -15,5 +15,11 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["git", "snapshots", "undo", "rewind", "timeline"]
+  "keywords": [
+    "git",
+    "snapshots",
+    "undo",
+    "rewind",
+    "timeline"
+  ]
 }

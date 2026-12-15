@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "image-preview",
   "displayName": "Image Preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency image inspector for /preview (PNG/JPEG/GIF/WebP/SVG metadata + QuickLook) and Kitty/iTerm2 TTY rendering.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -15,5 +15,11 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["image", "preview", "quicklook", "kitty", "iterm2"]
+  "keywords": [
+    "image",
+    "preview",
+    "quicklook",
+    "kitty",
+    "iterm2"
+  ]
 }

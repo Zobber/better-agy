@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "commit",
   "displayName": "Commit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Interactive /commit workflow that groups changes into clean Conventional Commits without AI attribution trailers.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -15,5 +15,10 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["git", "commit", "conventional-commits", "workflow"]
+  "keywords": [
+    "git",
+    "commit",
+    "conventional-commits",
+    "workflow"
+  ]
 }

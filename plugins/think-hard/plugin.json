@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "think-hard",
   "displayName": "Think Hard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Start a prompt with + (or run /think-hard) to enforce deep structured reasoning and pro-tier analysis for complex tasks.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -15,5 +15,11 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["reasoning", "deep-thinking", "prefix", "architecture", "pro"]
+  "keywords": [
+    "reasoning",
+    "deep-thinking",
+    "prefix",
+    "architecture",
+    "pro"
+  ]
 }

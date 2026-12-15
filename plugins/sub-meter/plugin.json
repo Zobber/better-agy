@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "sub-meter",
   "displayName": "Sub Meter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Displays remaining Antigravity weekly (7d) and 5-hour (5h) subscription quota bars with reset countdowns in the agy-cli statusLine.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -15,5 +15,11 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["quota", "subscription", "meter", "statusline", "usage"]
+  "keywords": [
+    "quota",
+    "subscription",
+    "meter",
+    "statusline",
+    "usage"
+  ]
 }

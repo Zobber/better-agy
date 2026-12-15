@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "after",
   "displayName": "After",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Non-steering prompt queue (/after and /before) that runs queued tasks cleanly in order after the current turn finishes.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -16,5 +16,11 @@
   },
   "repository": "https://github.com/Zobber/better-agy",
   "license": "MIT",
-  "keywords": ["queue", "tasks", "workflow", "after", "productivity"]
+  "keywords": [
+    "queue",
+    "tasks",
+    "workflow",
+    "after",
+    "productivity"
+  ]
 }

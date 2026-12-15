@@ -13,10 +13,19 @@ import { resolvePaths } from '../lib/paths.mjs'
 import { listInstalledPlugins } from '../lib/plugins.mjs'
 import { renderStatusLine } from '../lib/statusline.mjs'
 import { renderTitle } from '../lib/title.mjs'
+import {
+  checkForUpdates,
+  loadUpdateConfig,
+  loadUpdateState,
+  performUpdate,
+  saveUpdateConfig,
+  saveUpdateState
+} from '../lib/updater.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LIB_SRC = path.join(REPO_ROOT, 'lib')
 const MARKETPLACE_PATH = path.join(REPO_ROOT, 'marketplace.json')
+const PACKAGE_PATH = path.join(REPO_ROOT, 'package.json')
 
 function readJsonSafe (filePath, fallback = {}) {
   try {
@@ -78,10 +87,17 @@ function copyDirRecursive (src, dest) {
   }
 }
 
-function syncRuntimeLib (paths) {
+function packageVersion () {
+  return readJsonSafe(PACKAGE_PATH, { version: '0.0.0' }).version || '0.0.0'
+}
+
+function syncRuntimeLib (paths, env) {
   copyDirRecursive(LIB_SRC, paths.betterAgyDir)
   fs.chmodSync(path.join(paths.betterAgyDir, 'statusline.mjs'), 0o755)
   fs.chmodSync(path.join(paths.betterAgyDir, 'title.mjs'), 0o755)
+  fs.chmodSync(path.join(paths.betterAgyDir, 'updater.mjs'), 0o755)
+  const ver = packageVersion()
+  saveUpdateState({ installedVersion: ver, restartRequired: false }, { env })
 }
 
 /** Build a cross-platform `node <script>` command using an absolute path (avoids POSIX-only `~` and shell expansion). */
@@ -105,7 +121,7 @@ const BETTER_AGY_TITLE_RE = /better-agy[\\/]title\.mjs/
 export function installStatusLine (options = {}) {
   const paths = resolvePaths(options.env)
   const settings = readSettingsStrict(paths.settingsJson)
-  syncRuntimeLib(paths)
+  syncRuntimeLib(paths, options.env)
 
   const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
   const backup = readJsonSafe(backupPath, {})
@@ -159,7 +175,7 @@ export function uninstallStatusLine (options = {}) {
 export function installTitle (options = {}) {
   const paths = resolvePaths(options.env)
   const settings = readSettingsStrict(paths.settingsJson)
-  syncRuntimeLib(paths)
+  syncRuntimeLib(paths, options.env)
 
   const backupPath = path.join(paths.betterAgyDir, 'backup-settings.json')
   const backup = readJsonSafe(backupPath, {})
@@ -233,16 +249,19 @@ function printHelp (out) {
   out.write(`better-agy — plugins & composable terminal meters for Antigravity (agy-cli)
 
 Usage:
-  better-agy list                                            Show catalog vs installed plugins
-  better-agy install [plugin...|all] [--statusline] [--title]  Install plugin(s) via agy plugin install
-  better-agy uninstall [plugin...|all]                       Uninstall plugin(s) via agy plugin uninstall
-  better-agy statusline install [--replace]                  Wire composable statusLine into settings.json
-  better-agy statusline uninstall                            Remove statusLine and restore backup
-  better-agy statusline preview                              Preview rendered ANSI statusLine
-  better-agy title install|uninstall|preview                 Manage dynamic terminal window title
-  better-agy validate                                        Validate all plugins & marketplace.json (--strict)
-  better-agy doctor                                          Check Node, agy, git, and settings.json health
-  better-agy preview <image-path> [--open]                   Render image preview directly in a real TTY
+  better-agy list                                                          Show catalog vs installed plugins
+  better-agy install [plugin...|all] [--statusline] [--title] [--no-auto-update]
+                                                                           Install plugin(s) via agy plugin install
+  better-agy uninstall [plugin...|all]                                     Uninstall plugin(s) via agy plugin uninstall
+  better-agy update [--check] [--force]                                    Check for and install newer better-agy releases
+  better-agy autoupdate [on|off|status]                                    Toggle automatic 6h background updates
+  better-agy statusline install [--replace]                                Wire composable statusLine into settings.json
+  better-agy statusline uninstall                                          Remove statusLine and restore backup
+  better-agy statusline preview                                            Preview rendered ANSI statusLine
+  better-agy title install|uninstall|preview                               Manage dynamic terminal window title
+  better-agy validate                                                      Validate all plugins & marketplace.json (--strict)
+  better-agy doctor                                                        Check Node, agy, git, updater, and settings.json
+  better-agy preview <image-path> [--open]                                 Render image preview directly in a real TTY
 `)
 }
 
@@ -297,6 +316,13 @@ export async function runCli (argv, io = {}) {
       const code = runAgy(['plugin', 'install', absDir])
       if (code !== 0) return code
     }
+    const paths = resolvePaths(env)
+    syncRuntimeLib(paths, env)
+    if (flags.has('--no-auto-update')) {
+      saveUpdateConfig({ autoUpdate: false }, { env })
+    } else if (!fs.existsSync(path.join(paths.betterAgyDir, 'update-config.json'))) {
+      saveUpdateConfig({ autoUpdate: true }, { env })
+    }
     if (flags.has('--statusline') || flags.has('--with-statusline')) {
       const res = installStatusLine({ env, replace: flags.has('--replace') })
       stdout.write(`StatusLine installed → ${res.settingsPath}\n`)
@@ -306,6 +332,54 @@ export async function runCli (argv, io = {}) {
       stdout.write(`Window title installed → ${res.settingsPath}\n`)
     }
     return 0
+  }
+
+  if (cmd === 'update') {
+    const flags = new Set([sub, ...rest].filter(Boolean))
+    if (flags.has('--check')) {
+      const res = await checkForUpdates({ env, currentVersion: loadUpdateState({ env }).installedVersion || packageVersion() })
+      if (!res.ok) {
+        stderr.write(`Update check failed: ${res.error}\n`)
+        return 1
+      }
+      if (res.updateAvailable) {
+        const pluginInfo = res.outdatedPlugins.length ? ` (outdated plugins: ${res.outdatedPlugins.join(', ')})` : ''
+        stdout.write(`Update available: v${res.latestVersion} (installed: v${res.currentVersion})${pluginInfo}\n`)
+        stdout.write('Run `better-agy update` (or re-run install.sh) to apply.\n')
+      } else {
+        stdout.write(`better-agy is up to date (v${res.latestVersion}).\n`)
+      }
+      return 0
+    }
+    const res = await performUpdate({ env, force: flags.has('--force') })
+    if (!res.ok) {
+      stderr.write(`Update failed: ${res.error}\n`)
+      return 1
+    }
+    if (res.updated) {
+      stdout.write(`Updated better-agy to v${res.latestVersion} (${res.updatedPlugins.length} plugin(s) updated). Restart agy to reload.\n`)
+    } else {
+      stdout.write(`better-agy is already up to date (v${res.latestVersion}).\n`)
+    }
+    return 0
+  }
+
+  if (cmd === 'autoupdate') {
+    if (sub === 'on' || sub === 'off') {
+      const cfg = saveUpdateConfig({ autoUpdate: sub === 'on' }, { env })
+      stdout.write(`better-agy auto-update ${cfg.autoUpdate ? 'enabled' : 'disabled'} (checks every ${Math.round(cfg.intervalMs / 3600000)}h).\n`)
+      return 0
+    }
+    if (!sub || sub === 'status') {
+      const cfg = loadUpdateConfig({ env })
+      const st = loadUpdateState({ env })
+      const last = st.lastCheckedAt ? new Date(st.lastCheckedAt).toISOString() : 'never'
+      stdout.write(`auto-update: ${cfg.autoUpdate ? 'on' : 'off'} · interval=${Math.round(cfg.intervalMs / 3600000)}h · installed=v${st.installedVersion} · latest=${st.latestVersion ? `v${st.latestVersion}` : 'unknown'} · lastCheck=${last}\n`)
+      return 0
+    }
+    stderr.write(`Unknown autoupdate subcommand: ${sub}\n`)
+    printHelp(stderr)
+    return 1
   }
 
   if (cmd === 'uninstall') {
@@ -405,12 +479,17 @@ export async function runCli (argv, io = {}) {
     const catalogNames = new Set(loadCatalog().map(p => p.name))
     const ours = installed.filter(p => catalogNames.has(p.name))
 
+    const updCfg = loadUpdateConfig({ env })
+    const updState = loadUpdateState({ env })
+    const lastCheck = updState.lastCheckedAt ? new Date(updState.lastCheckedAt).toISOString() : 'never'
+
     stdout.write(`Node.js:    ${process.version} ${nodeMajor >= 22 ? '✓' : '✖ (requires >=22)'}\n`)
     stdout.write(`agy CLI:    ${agyOk ? '✓ available' : '✖ not found'}\n`)
     stdout.write(`git:        ${gitOk ? '✓ available' : '✖ not found'}\n`)
     stdout.write(`statusLine: ${settings.statusLine?.command || '(not configured)'}\n`)
     stdout.write(`title:      ${settings.title?.command || '(not configured)'}\n`)
     stdout.write(`plugins:    ${ours.length}/${catalogNames.size} better-agy plugins installed\n`)
+    stdout.write(`autoUpdate: ${updCfg.autoUpdate ? 'on' : 'off'} (every ${Math.round(updCfg.intervalMs / 3600000)}h · v${updState.installedVersion} · last check: ${lastCheck})\n`)
     return nodeMajor >= 22 && agyOk && gitOk ? 0 : 1
   }
 
