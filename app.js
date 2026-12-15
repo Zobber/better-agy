@@ -202,10 +202,18 @@ async function copyText (text) {
   }
 }
 
+const flashTimers = new WeakMap()
+
 async function flashButton (btn, text, successLabel) {
-  const orig = btn.textContent
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent
+  const prev = flashTimers.get(btn)
+  if (prev) clearTimeout(prev)
   btn.textContent = (await copyText(text)) ? successLabel : 'Copy failed'
-  setTimeout(() => { btn.textContent = orig }, 1500)
+  flashTimers.set(btn, setTimeout(() => {
+    btn.textContent = btn.dataset.origLabel
+    delete btn.dataset.origLabel
+    flashTimers.delete(btn)
+  }, 1500))
 }
 
 // ── Installer state & command builder ─────────────────────────────────────
@@ -744,20 +752,39 @@ function renderMarkdownSafe (md) {
   let inFence = false
   let fenceBuf = []
   let listEl = null
+  let listTag = ''
 
-  const flushList = () => { if (listEl) { wrap.appendChild(listEl); listEl = null } }
-  const appendInline = (parent, text) => {
-    const tokens = text.split(/(`[^`]+`)/g)
-    for (const tok of tokens) {
-      if (tok.startsWith('`') && tok.endsWith('`')) {
-        parent.appendChild(el('code', { textContent: tok.slice(1, -1) }))
-      } else if (tok) {
-        parent.appendChild(document.createTextNode(tok))
-      }
-    }
+  const flushList = () => {
+    if (listEl) { wrap.appendChild(listEl); listEl = null; listTag = '' }
   }
 
-  for (const line of lines) {
+  const INLINE_RE = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g
+  const appendInline = (parent, text) => {
+    let lastIdx = 0
+    for (const m of text.matchAll(INLINE_RE)) {
+      if (m.index > lastIdx) parent.appendChild(document.createTextNode(text.slice(lastIdx, m.index)))
+      const tok = m[0]
+      if (tok.startsWith('`') && tok.endsWith('`')) {
+        parent.appendChild(el('code', { textContent: tok.slice(1, -1) }))
+      } else if (tok.startsWith('**') && tok.endsWith('**')) {
+        parent.appendChild(el('strong', { textContent: tok.slice(2, -2) }))
+      } else {
+        const link = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/)
+        if (link) {
+          parent.appendChild(el('a', { href: link[2], target: '_blank', rel: 'noopener noreferrer', textContent: link[1] }))
+        } else {
+          parent.appendChild(document.createTextNode(tok))
+        }
+      }
+      lastIdx = m.index + tok.length
+    }
+    if (lastIdx < text.length) parent.appendChild(document.createTextNode(text.slice(lastIdx)))
+  }
+
+  const splitTableRow = row => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'))
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
     if (line.trim().startsWith('```')) {
       flushList()
       if (inFence) {
@@ -774,10 +801,49 @@ function renderMarkdownSafe (md) {
     if (line.startsWith('### ')) { flushList(); wrap.appendChild(el('h3', { textContent: line.slice(4) })); continue }
     if (line.startsWith('## ')) { flushList(); wrap.appendChild(el('h2', { textContent: line.slice(3) })); continue }
     if (line.startsWith('# ')) { flushList(); wrap.appendChild(el('h2', { textContent: line.slice(2) })); continue }
+
+    // Markdown table: header row followed by | --- | separator row.
+    if (line.trim().startsWith('|') && i + 1 < lines.length && /^\|\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[i + 1].trim())) {
+      flushList()
+      const table = el('table')
+      const thead = el('thead')
+      const headRow = el('tr')
+      for (const cell of splitTableRow(line)) {
+        const th = el('th')
+        appendInline(th, cell)
+        headRow.appendChild(th)
+      }
+      thead.appendChild(headRow)
+      table.appendChild(thead)
+      const tbody = el('tbody')
+      i += 2
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        const tr = el('tr')
+        for (const cell of splitTableRow(lines[i])) {
+          const td = el('td')
+          appendInline(td, cell)
+          tr.appendChild(td)
+        }
+        tbody.appendChild(tr)
+        i++
+      }
+      i--
+      table.appendChild(tbody)
+      wrap.appendChild(table)
+      continue
+    }
+
     if (/^[-*]\s+/.test(line)) {
-      listEl ??= el('ul')
+      if (listTag !== 'ul') { flushList(); listEl = el('ul'); listTag = 'ul' }
       const li = el('li')
       appendInline(li, line.replace(/^[-*]\s+/, ''))
+      listEl.appendChild(li)
+      continue
+    }
+    if (/^\d+\.\s+/.test(line)) {
+      if (listTag !== 'ol') { flushList(); listEl = el('ol'); listTag = 'ol' }
+      const li = el('li')
+      appendInline(li, line.replace(/^\d+\.\s+/, ''))
       listEl.appendChild(li)
       continue
     }
