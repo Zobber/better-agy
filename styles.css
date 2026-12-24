@@ -5,7 +5,6 @@
   accent-color: #4da8ff;
   --bg: #111214;
   --surface: #17191d;
-  --surface-strong: #1e2127;
   --rule: #2b2f37;
   --rule-ink: #dcdad3;
   --fg: #f0eee9;
@@ -13,7 +12,6 @@
   --fg-dim: #9296a0;
   --accent: #4da8ff;
   --accent-hover: #73bbff;
-  --accent-tint: rgb(77 168 255 / 0.14);
   --cta-fg: #0b0e14;
   --full: #4ade99;
   --full-bg: rgb(74 222 153 / 0.1);
@@ -104,9 +102,10 @@ code, pre { font-family: var(--mono); }
   margin: 0 auto;
   padding: 13px 32px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 10px 20px;
 }
 
 .brand-mark {
@@ -306,8 +305,6 @@ main {
 }
 .sl-sep { color: var(--plate-dim); }
 .c-yellow { color: var(--term-amber); }
-.c-red { color: var(--term-red); font-weight: 600; }
-.c-gray { color: var(--plate-muted); }
 .c-blue { color: var(--term-blue); }
 .c-green { color: var(--term-green); }
 .c-violet { color: var(--term-violet); }
@@ -383,7 +380,7 @@ main {
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.14s var(--ease-out), color 0.14s var(--ease-out), background-color 0.14s var(--ease-out);
+  transition: border-color 0.14s var(--ease-out), color 0.14s var(--ease-out);
 }
 .pick:hover {
   border-color: var(--rule-ink);
@@ -391,7 +388,6 @@ main {
 }
 .pick[aria-pressed="true"] {
   border-color: var(--rule-ink);
-  background: var(--bg);
   color: var(--fg);
 }
 .pick::before {
@@ -410,10 +406,9 @@ main {
 
 .install-bottom {
   padding-top: 18px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px 28px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .extras-row {
@@ -421,7 +416,6 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 18px;
-  grid-column: 1 / -1;
   justify-content: space-between;
 }
 
@@ -661,7 +655,6 @@ main {
 }
 
 .plugin-actions {
-  grid-area: head;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -707,7 +700,7 @@ main {
   max-width: 52ch;
 }
 
-/* Dark ink terminal specimen plate contrasting sharply against archival paper */
+/* Recessed dark terminal specimen plate */
 .demo {
   grid-area: demo;
   align-self: stretch;
@@ -766,6 +759,10 @@ main {
   background: rgb(103 212 255 / 0.14);
   color: #fff;
 }
+.mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 .demo-chip {
   display: inline-block;
@@ -778,7 +775,11 @@ main {
   padding: 2px 7px;
   cursor: pointer;
 }
-.demo-chip:hover { border-color: var(--term-blue); }
+.demo-chip:hover,
+.demo-chip[aria-pressed="true"] {
+  border-color: var(--term-blue);
+  background: rgb(103 212 255 / 0.14);
+}
 
 .demo-card {
   margin-top: 8px;
@@ -803,7 +804,8 @@ main {
 }
 .img-preview-box[hidden] { display: none; }
 
-/* Slide-over Docs/Source reader — archival reading sheet */
+/* Slide-over Docs/Source reader */
+html:has(dialog.reader:modal) { overflow: hidden; }
 dialog.reader {
   margin: 0 0 0 auto;
   padding: 0;
@@ -874,7 +876,7 @@ dialog.reader[open]:where(:not([data-closing]))::backdrop {
   border-bottom: 1px solid var(--rule-ink);
   background: var(--bg);
 }
-.reader-head h1 {
+.reader-head h2 {
   margin: 0;
   font-family: var(--serif);
   font-size: 22px;
@@ -963,6 +965,7 @@ dialog.reader[open]:where(:not([data-closing]))::backdrop {
 .reader-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px 26px;
   font-size: 14.5px;
 }

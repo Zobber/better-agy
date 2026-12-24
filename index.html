@@ -13,6 +13,8 @@
   <meta property="og:description" content="Open-source plugins, lifecycle hooks, and composable terminal meters for Google Antigravity (agy-cli).">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#111214">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'self'">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +38,7 @@
       <div class="topbar-links">
         <a href="#install-section">Install</a>
         <a href="#plugins-section">Catalog</a>
-        <a id="nav-repo" href="#">GitHub ↗</a>
+        <a id="nav-repo" href="https://github.com/Zobber/better-agy" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </div>
     </div>
   </nav>
@@ -62,7 +64,7 @@
             <span>Auto-updates</span>
             <span>Node 22+</span>
             <span>MIT License</span>
-            <a id="author-link" href="#">@Zobber</a>
+            <a id="author-link" href="https://github.com/Zobber" target="_blank" rel="noopener noreferrer">@Zobber</a>
           </div>
         </div>
       </div>
@@ -84,7 +86,7 @@
           <button type="button" class="link-btn" id="picks-all"></button>
         </div>
 
-        <ul class="picks" id="picks-list" role="group" aria-labelledby="picks-label"></ul>
+        <ul class="picks" id="picks-list" aria-labelledby="picks-label"></ul>
       </div>
 
       <div class="install-bottom">
@@ -95,8 +97,8 @@
           </div>
 
           <div class="mode-tabs" role="tablist" aria-label="Install method">
-            <button type="button" class="mode-tab" role="tab" data-mode="prompt" aria-selected="true">Prompt</button>
-            <button type="button" class="mode-tab" role="tab" data-mode="terminal" aria-selected="false">Terminal</button>
+            <button type="button" class="mode-tab" role="tab" data-mode="prompt" aria-selected="true" tabindex="0">Prompt</button>
+            <button type="button" class="mode-tab" role="tab" data-mode="terminal" aria-selected="false" tabindex="-1">Terminal</button>
           </div>
         </div>
 
@@ -121,14 +123,14 @@
     </section>
 
     <footer>
-      <span>MIT License · <a id="footer-repo" href="#">Zobber/better-agy</a></span>
+      <span>MIT License · <a id="footer-repo" href="https://github.com/Zobber/better-agy" target="_blank" rel="noopener noreferrer">Zobber/better-agy</a></span>
       <span>Inspired by <a href="https://betterclaude.dev/" rel="noopener noreferrer" target="_blank">better-claude</a></span>
     </footer>
   </main>
 
   <dialog id="reader" class="reader" closedby="any" aria-labelledby="reader-title">
     <div class="reader-head">
-      <h1 id="reader-title">Plugin</h1>
+      <h2 id="reader-title">Plugin</h2>
       <span class="reader-path" id="reader-path"></span>
       <button type="button" class="reader-close" id="reader-close" autofocus>Esc · Close</button>
     </div>

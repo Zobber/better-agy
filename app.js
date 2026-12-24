@@ -170,8 +170,7 @@ function el (tag, props = {}, children = []) {
   for (const [k, v] of Object.entries(props)) {
     if (k === 'className') node.className = v
     else if (k === 'textContent') node.textContent = v
-    else if (k.startsWith('data-')) node.setAttribute(k, v)
-    else if (k.startsWith('aria-')) node.setAttribute(k, v)
+    else if (k === 'role' || k.startsWith('data-') || k.startsWith('aria-')) node.setAttribute(k, v)
     else node[k] = v
   }
   for (const c of children) {
@@ -204,13 +203,25 @@ async function copyText (text) {
 
 const flashTimers = new WeakMap()
 
-async function flashButton (btn, text, successLabel) {
-  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent
+function cancelFlash (btn, restoreLabel) {
   const prev = flashTimers.get(btn)
   if (prev) clearTimeout(prev)
-  btn.textContent = (await copyText(text)) ? successLabel : 'Copy failed'
+  flashTimers.delete(btn)
+  if (restoreLabel !== undefined) btn.textContent = restoreLabel
+  delete btn.dataset.origLabel
+}
+
+async function flashButton (btn, text, successLabel, getRestoreLabel) {
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = getRestoreLabel ? getRestoreLabel() : btn.textContent
+  const prev = flashTimers.get(btn)
+  if (prev) clearTimeout(prev)
+  const ok = await copyText(text)
+  const stale = flashTimers.get(btn)
+  if (stale) clearTimeout(stale)
+  btn.textContent = ok ? successLabel : 'Copy failed'
   flashTimers.set(btn, setTimeout(() => {
-    btn.textContent = btn.dataset.origLabel
+    const label = getRestoreLabel ? getRestoreLabel() : btn.dataset.origLabel
+    if (label !== undefined) btn.textContent = label
     delete btn.dataset.origLabel
     flashTimers.delete(btn)
   }, 1500))
@@ -225,13 +236,14 @@ const state = {
 }
 
 function buildTerminalCommand (names, { statusline = state.statusline, title = state.title } = {}) {
-  const allSelected = names.length === CATALOG.length
-  const targets = allSelected ? ['all'] : names
+  const safeNames = names.filter(n => /^[a-z0-9-]+$/.test(n))
+  const allSelected = safeNames.length === CATALOG.length
+  const targets = allSelected ? ['all'] : safeNames
   const flags = []
   if (statusline) flags.push('--statusline')
   if (title) flags.push('--title')
   const args = [...targets, ...flags].join(' ')
-  return `curl -fsSL ${SITE_CONFIG.installScriptUrl} | sh -s -- ${args}`
+  return `curl -fsSL '${SITE_CONFIG.installScriptUrl}' | sh -s -- ${args}`
 }
 
 function buildInstallPrompt (names, opts = {}) {
@@ -246,7 +258,14 @@ function buildInstallPrompt (names, opts = {}) {
   ].join('\n')
 }
 
+let lastStatusLineKey = ''
+
 function renderLiveStatusLine () {
+  const slPlugins = ['sub-meter', 'token-meter', 'after', 'time-machine', 'narrator', 'context-meter']
+  const key = `${state.statusline ? 1 : 0}:${slPlugins.map(n => (state.selected.has(n) ? 1 : 0)).join('')}`
+  if (key === lastStatusLineKey) return
+  lastStatusLineKey = key
+
   const container = $('#live-statusline')
   const parts = []
   if (state.selected.has('sub-meter')) {
@@ -305,12 +324,12 @@ function renderInstaller () {
   const preview = $('#copy-preview')
 
   cta.disabled = picked.length === 0
+  const ctaLabel = state.mode === 'prompt' ? 'Copy install prompt' : 'Copy terminal command'
+  cancelFlash(cta, ctaLabel)
   if (state.mode === 'prompt') {
-    cta.textContent = 'Copy install prompt'
     note.replaceChildren('Paste into ', el('code', { textContent: 'agy' }), ' to install.')
     preview.textContent = picked.length ? buildInstallPrompt(picked) : 'Select at least one plugin.'
   } else {
-    cta.textContent = 'Copy terminal command'
     note.textContent = 'Run directly in your shell.'
     preview.textContent = picked.length ? buildTerminalCommand(picked) : 'Select at least one plugin.'
   }
@@ -375,17 +394,31 @@ function buildDemo (name) {
 
   if (name === 'sub-meter') {
     const views = {
-      auto: { text: 'quota 7d ██████░░ 78% (2d3h) · 5h ███░░░░░ 42% (2h37m)', cls: 'ok' },
-      lowest: { text: 'quota 5h ██░░░░░░ 19% (41m)', cls: 'err' },
-      all: { text: 'quota gemini-5h 42% · gemini-weekly 78%', cls: 'warn' }
+      auto: [
+        el('span', { className: 'dim', textContent: 'quota ' }),
+        el('span', { className: 'ok', textContent: '7d ██████░░ 78% (2d3h)' }),
+        el('span', { className: 'dim', textContent: ' · ' }),
+        el('span', { className: 'warn', textContent: '5h ███░░░░░ 42% (2h37m)' })
+      ],
+      lowest: [
+        el('span', { className: 'dim', textContent: 'quota ' }),
+        el('span', { className: 'err', textContent: '5h ██░░░░░░ 19% (41m)' })
+      ],
+      all: [
+        el('span', { className: 'dim', textContent: 'quota ' }),
+        el('span', { className: 'warn', textContent: 'gemini-5h 42%' }),
+        el('span', { className: 'dim', textContent: ' · ' }),
+        el('span', { className: 'ok', textContent: 'gemini-weekly 78%' })
+      ]
     }
-    const bar = el('p', { className: 'line ok', textContent: views.auto.text })
+    const bar = el('p', { className: 'line' })
+    const paint = mode => bar.replaceChildren(...views[mode].map(n => n.cloneNode(true)))
+    paint('auto')
     const controls = el('div', { className: 'demo-controls' })
     const btns = Object.keys(views).map(mode => {
       const b = el('button', { type: 'button', className: 'mini-btn', textContent: `mode ${mode}`, 'aria-pressed': String(mode === 'auto') })
       b.addEventListener('click', () => {
-        bar.className = `line ${views[mode].cls}`
-        bar.textContent = views[mode].text
+        paint(mode)
         btns.forEach(x => x.setAttribute('aria-pressed', String(x === b)))
       })
       return b
@@ -403,31 +436,31 @@ function buildDemo (name) {
     ]
     let cursor = 3
     let prev = null
-    const listBox = el('div')
+    const listBox = el('div', {}, [
+      el('p', { className: 'line' }, [el('span', { className: 'prompt', textContent: '❯ ' }), el('span', { className: 'cmd', textContent: '/timeline' })])
+    ])
     const status = el('p', { className: 'line dim' })
+    const undoBtn = el('button', { type: 'button', className: 'mini-btn', textContent: '/timeline undo', disabled: true })
+
+    const rowButtons = states.map(s => {
+      const rowBtn = el('button', { type: 'button', className: 'mini-btn' })
+      rowBtn.addEventListener('click', () => {
+        if (cursor !== s.id) { prev = cursor; cursor = s.id; drawTm() }
+      })
+      listBox.appendChild(el('p', { className: 'line' }, [rowBtn, ' ', el('span', { className: 'dim', textContent: s.files })]))
+      return { state: s, btn: rowBtn }
+    })
 
     function drawTm () {
-      const nodes = [
-        el('p', { className: 'line' }, [el('span', { className: 'prompt', textContent: '❯ ' }), el('span', { className: 'cmd', textContent: '/timeline' })])
-      ]
-      for (const s of states) {
+      for (const { state: s, btn } of rowButtons) {
         const isCur = s.id === cursor
-        const rowBtn = el('button', {
-          type: 'button',
-          className: 'mini-btn',
-          textContent: `${isCur ? '◉' : '○'} #${s.id}  ${s.label} (${s.age})`,
-          'aria-pressed': String(isCur)
-        })
-        rowBtn.addEventListener('click', () => {
-          if (cursor !== s.id) { prev = cursor; cursor = s.id; drawTm() }
-        })
-        nodes.push(el('p', { className: 'line' }, [rowBtn, ' ', el('span', { className: 'dim', textContent: s.files })]))
+        btn.textContent = `${isCur ? '◉' : '○'} #${s.id}  ${s.label} (${s.age})`
+        btn.setAttribute('aria-pressed', String(isCur))
       }
-      listBox.replaceChildren(...nodes)
+      undoBtn.disabled = prev === null
       status.textContent = prev ? `Restored to #${cursor} (HEAD & staging untouched). Click undo to return to #${prev}.` : 'Click any snapshot to rewind working tree safely.'
     }
 
-    const undoBtn = el('button', { type: 'button', className: 'mini-btn', textContent: '/timeline undo' })
     undoBtn.addEventListener('click', () => {
       if (prev) { const target = prev; prev = cursor; cursor = target; drawTm() }
     })
@@ -474,7 +507,7 @@ function buildDemo (name) {
       else active = null
       drawQ()
     })
-    const pauseBtn = el('button', { type: 'button', className: 'mini-btn', textContent: 'pause' })
+    const pauseBtn = el('button', { type: 'button', className: 'mini-btn', textContent: 'pause', 'aria-pressed': 'false' })
     pauseBtn.addEventListener('click', () => {
       paused = !paused
       pauseBtn.textContent = paused ? 'resume' : 'pause'
@@ -490,8 +523,10 @@ function buildDemo (name) {
     const sampleSpeech = 'Added the dark mode toggle and verified all 41 tests pass.'
     const caption = el('p', { className: 'line dim', textContent: 'Narrator starts off by default. Click "try this!" to hear a sample.' })
     const btn = el('button', { type: 'button', className: 'mini-btn', textContent: '🔊 try this!', 'aria-pressed': 'false' })
+    let fallbackTimer = null
     btn.addEventListener('click', () => {
       const speaking = btn.getAttribute('aria-pressed') === 'true'
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null }
       if (speaking) {
         try { window.speechSynthesis?.cancel() } catch {}
         btn.setAttribute('aria-pressed', 'false')
@@ -514,7 +549,8 @@ function buildDemo (name) {
           return
         } catch {}
       }
-      setTimeout(() => {
+      fallbackTimer = setTimeout(() => {
+        fallbackTimer = null
         btn.setAttribute('aria-pressed', 'false')
         btn.textContent = '🔊 try this!'
       }, 2200)
@@ -604,9 +640,13 @@ function buildDemo (name) {
       'bin/better-agy.mjs': '1 | #!/usr/bin/env node\n2 | // CLI manager & atomic 0600 settings.json merger\n3 | export function installStatusLine (options = {}) {'
     }
     const card = el('pre', { className: 'preview-box', textContent: snippets['lib/statusline.mjs'] })
-    const chips = Object.keys(snippets).map(file => {
-      const c = el('button', { type: 'button', className: 'demo-chip', textContent: file })
-      const show = () => { card.textContent = snippets[file] }
+    const keys = Object.keys(snippets)
+    const chips = keys.map((file, i) => {
+      const c = el('button', { type: 'button', className: 'demo-chip', textContent: file, 'aria-pressed': String(i === 0) })
+      const show = () => {
+        card.textContent = snippets[file]
+        chips.forEach(x => x.setAttribute('aria-pressed', String(x === c)))
+      }
       c.addEventListener('click', show)
       c.addEventListener('pointerenter', show)
       c.addEventListener('focus', show)
@@ -673,10 +713,11 @@ function renderCatalog () {
     const instBtn = el('button', { type: 'button', className: 'action-btn' }, [makeUseIcon('i-install'), el('span', { textContent: 'install' })])
     instBtn.addEventListener('click', () => {
       const needsSl = ['context-meter', 'token-meter', 'sub-meter'].includes(plugin.name)
+      const opts = { statusline: state.statusline || needsSl, title: state.title }
       const text = state.mode === 'prompt'
-        ? buildInstallPrompt([plugin.name], { statusline: needsSl, title: false })
-        : buildTerminalCommand([plugin.name], { statusline: needsSl, title: false })
-      flashButton(instBtn.lastChild, text, 'copied ✓')
+        ? buildInstallPrompt([plugin.name], opts)
+        : buildTerminalCommand([plugin.name], opts)
+      flashButton(instBtn.lastChild, text, 'copied ✓', () => 'install')
     })
 
     const parityLabel = plugin.parity === 'full' ? 'full' : 'adapted'
@@ -767,7 +808,9 @@ function renderMarkdownSafe (md) {
       if (tok.startsWith('`') && tok.endsWith('`')) {
         parent.appendChild(el('code', { textContent: tok.slice(1, -1) }))
       } else if (tok.startsWith('**') && tok.endsWith('**')) {
-        parent.appendChild(el('strong', { textContent: tok.slice(2, -2) }))
+        const strong = el('strong')
+        appendInline(strong, tok.slice(2, -2))
+        parent.appendChild(strong)
       } else {
         const link = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/)
         if (link) {
@@ -833,6 +876,21 @@ function renderMarkdownSafe (md) {
       continue
     }
 
+    if (/^>\s?/.test(line)) {
+      flushList()
+      const bq = el('blockquote')
+      const quoteLines = []
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        quoteLines.push(lines[i].replace(/^>\s?/, ''))
+        i++
+      }
+      i--
+      const p = el('p')
+      appendInline(p, quoteLines.join(' ').trim())
+      bq.appendChild(p)
+      wrap.appendChild(bq)
+      continue
+    }
     if (/^[-*]\s+/.test(line)) {
       if (listTag !== 'ul') { flushList(); listEl = el('ul'); listTag = 'ul' }
       const li = el('li')
@@ -857,11 +915,14 @@ function renderMarkdownSafe (md) {
   return wrap
 }
 
+let renderedFilesPlugin = ''
+
 function paintReader () {
   if (!currentReader) return
   const plugin = CATALOG.find(p => p.name === currentReader.name)
   if (!plugin) return
 
+  cancelFlash(readerCopy, 'Copy file')
   readerTitle.textContent = plugin.displayName
   readerTabs.forEach(t => {
     const active = t.dataset.tab === currentReader.tab
@@ -874,27 +935,38 @@ function paintReader () {
     readerPath.textContent = `plugins/${plugin.name}/README.md`
     readerExternal.href = `${SITE_CONFIG.blobBase}/plugins/${plugin.name}/README.md`
     readerBody.replaceChildren(renderMarkdownSafe(plugin.readme))
+    readerBody.scrollTop = 0
     currentReader.activeText = plugin.readme
   } else {
     const file = plugin.files.find(f => f.path === currentReader.file) || plugin.files[0]
     currentReader.file = file?.path || ''
     readerFiles.hidden = false
-    readerFiles.replaceChildren(...plugin.files.map(f => {
-      const btn = el('button', {
-        type: 'button',
-        className: 'mini-btn',
-        textContent: f.path,
-        'aria-pressed': String(f.path === currentReader.file)
+    // Rebuild file buttons only when switching plugins so keyboard focus stays on the selected file button.
+    if (renderedFilesPlugin !== plugin.name) {
+      renderedFilesPlugin = plugin.name
+      readerFiles.replaceChildren(...plugin.files.map(f => {
+        const btn = el('button', {
+          type: 'button',
+          className: 'mini-btn',
+          'data-file': f.path,
+          textContent: f.path,
+          'aria-pressed': String(f.path === currentReader.file)
+        })
+        btn.addEventListener('click', () => {
+          currentReader.file = f.path
+          paintReader()
+        })
+        return el('li', {}, [btn])
+      }))
+    } else {
+      $$('.mini-btn', readerFiles).forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.file === currentReader.file))
       })
-      btn.addEventListener('click', () => {
-        currentReader.file = f.path
-        paintReader()
-      })
-      return el('li', {}, [btn])
-    }))
+    }
     readerPath.textContent = `plugins/${plugin.name}/${currentReader.file}`
     readerExternal.href = `${SITE_CONFIG.blobBase}/plugins/${plugin.name}/${currentReader.file}`
     readerBody.replaceChildren(el('pre', { textContent: file?.content || '' }))
+    readerBody.scrollTop = 0
     currentReader.activeText = file?.content || ''
   }
 }
@@ -932,13 +1004,14 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
 
 $('#reader-close').addEventListener('click', () => closeReader())
 readerCopy.addEventListener('click', () => {
-  if (currentReader?.activeText) flashButton(readerCopy, currentReader.activeText, 'Copied ✓')
+  if (currentReader?.activeText) flashButton(readerCopy, currentReader.activeText, 'Copied ✓', () => 'Copy file')
 })
 readerTabs.forEach((tab, idx) => {
   tab.addEventListener('click', () => {
     if (!currentReader) return
     currentReader.tab = tab.dataset.tab
     paintReader()
+    history.replaceState(null, '', `#${currentReader.name}/${currentReader.tab}`)
   })
   tab.addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -968,11 +1041,22 @@ $('#opt-title').addEventListener('click', e => {
   renderInstaller()
 })
 
-$$('.mode-tab').forEach(tab => {
+const modeTabs = $$('.mode-tab')
+modeTabs.forEach((tab, idx) => {
   tab.addEventListener('click', () => {
     state.mode = tab.dataset.mode
-    $$('.mode-tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)))
+    modeTabs.forEach(t => {
+      const active = t === tab
+      t.setAttribute('aria-selected', String(active))
+      t.tabIndex = active ? 0 : -1
+    })
     renderInstaller()
+  })
+  tab.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const next = modeTabs[(idx + (e.key === 'ArrowRight' ? 1 : modeTabs.length - 1)) % modeTabs.length]
+    next.focus()
+    next.click()
   })
 })
 
@@ -980,7 +1064,12 @@ $('#copy-cta').addEventListener('click', e => {
   const picked = CATALOG.map(p => p.name).filter(n => state.selected.has(n))
   if (picked.length === 0) return
   const payload = state.mode === 'prompt' ? buildInstallPrompt(picked) : buildTerminalCommand(picked)
-  flashButton(e.currentTarget, payload, 'Copied ✓')
+  flashButton(
+    e.currentTarget,
+    payload,
+    'Copied ✓',
+    () => (state.mode === 'prompt' ? 'Copy install prompt' : 'Copy terminal command')
+  )
 })
 
 // ── Boot ──────────────────────────────────────────────────────────────────
@@ -988,7 +1077,11 @@ initMascot()
 renderCatalog()
 renderInstaller()
 
-const hashMatch = /^#([\w-]+)\/(docs|source)$/.exec(location.hash)
-if (hashMatch && CATALOG.some(p => p.name === hashMatch[1])) {
-  openReader(hashMatch[1], hashMatch[2])
+function syncFromHash () {
+  const hashMatch = /^#([\w-]+)\/(docs|source)$/.exec(location.hash)
+  if (hashMatch && CATALOG.some(p => p.name === hashMatch[1])) {
+    openReader(hashMatch[1], hashMatch[2])
+  }
 }
+syncFromHash()
+window.addEventListener('hashchange', syncFromHash)
