@@ -1,0 +1,12 @@
+{
+  "image-preview": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./scripts/hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
